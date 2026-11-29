@@ -1,0 +1,35 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="GNU GPL 3.0"
+
+[[mods]]
+modId="btp"
+version="${mod_version}"
+displayName="Better Tactical Presentation"
+logoFile="logo.png"
+credits="Sweda"
+authors="Feima"
+description='''
+Adds a toggle key for the tilt gun mechanic in TACZ.
+'''
+displayTest="IGNORE_ALL_VERSION"
+
+[[dependencies.btp]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.btp]]
+modId="tacz"
+type="required"
+versionRange="[1.2.0,1.3.0)"
+ordering="NONE"
+side="BOTH"
+
+[[mixins]]
+config="btp.mixins.json"
+
+[modproperties.btp]
+catalogueImageIcon="icon.png"

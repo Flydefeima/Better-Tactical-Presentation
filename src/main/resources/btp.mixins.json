@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.feima.btp.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "btp.refmap.json",
+  "mixins": [
+    "GunSpreadMixin"
+  ],
+  "client": [
+    "CacheValueMixin",
+    "GunStateMixin",
+    "SprintBlockMixin",
+    "CrosshairMixin",
+    "ZoomKeyMixin",
+    "GunRecoilMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

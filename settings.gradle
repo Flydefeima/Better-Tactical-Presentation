@@ -1,0 +1,16 @@
+pluginManagement {
+    repositories {
+        // 关键：必须包含 Gradle 官方插件门户
+        gradlePluginPortal()
+        // NeoForged 的 Maven 仓库（ModDevGradle 插件也发布在这里）
+        maven { url = 'https://maven.neoforged.net/releases' }
+        mavenLocal()
+    }
+}
+
+plugins {
+    // 统一版本管理，只在这里声明一次
+    id 'net.neoforged.moddev' version '2.0.78' apply false
+}
+
+rootProject.name = 'btp'
