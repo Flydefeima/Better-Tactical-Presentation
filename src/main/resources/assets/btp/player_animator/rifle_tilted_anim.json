@@ -4,9 +4,6 @@
 		"rifle_tilted_gun": {
 			"loop": true,
 			"animation_length": 3.2,
-			"extraData": {
-				"name": "rifle_tilted_gun"
-			},
 			"bones": {
 				"right_arm": {
 					"rotation": {
@@ -105,57 +102,57 @@
 				"left_arm": {
 					"rotation": {
 						"0.0": {
-							"post": [-81.6394, 21.8734, 13.8227],
+							"post": [-97.256, 19.1934, -15.8852],
 							"lerp_mode": "catmullrom"
 						}
 					},
 					"position": {
 						"0.0": {
-							"post": [-2.45, -1.5, -5.775],
+							"post": [-2.45, -1.5, -4.775],
 							"lerp_mode": "catmullrom"
 						},
 						"0.05": {
-							"post": [-2.45, -1.49375, -5.775],
+							"post": [-2.45, -1.49375, -4.775],
 							"lerp_mode": "catmullrom"
 						},
 						"0.45": {
-							"post": [-2.33125, -1.60625, -5.77],
+							"post": [-2.33125, -1.60625, -4.77],
 							"lerp_mode": "catmullrom"
 						},
 						"0.8": {
-							"post": [-2.4425, -1.60375, -5.77],
+							"post": [-2.4425, -1.60375, -4.77],
 							"lerp_mode": "catmullrom"
 						},
 						"1.1": {
-							"post": [-2.4025, -1.5725, -5.77],
+							"post": [-2.4025, -1.5725, -4.77],
 							"lerp_mode": "catmullrom"
 						},
 						"1.25": {
-							"post": [-2.4025, -1.5725, -5.77],
+							"post": [-2.4025, -1.5725, -4.77],
 							"lerp_mode": "catmullrom"
 						},
 						"1.55": {
-							"post": [-2.44375, -1.78, -5.77],
+							"post": [-2.44375, -1.78, -4.77],
 							"lerp_mode": "catmullrom"
 						},
 						"1.7": {
-							"post": [-2.44, -1.53375, -5.77],
+							"post": [-2.44, -1.53375, -4.77],
 							"lerp_mode": "catmullrom"
 						},
 						"1.9": {
-							"post": [-2.5525, -1.53375, -5.77],
+							"post": [-2.5525, -1.53375, -4.77],
 							"lerp_mode": "catmullrom"
 						},
 						"2.25": {
-							"post": [-2.43125, -1.64, -5.77],
+							"post": [-2.43125, -1.64, -4.77],
 							"lerp_mode": "catmullrom"
 						},
 						"2.8": {
-							"post": [-2.54875, -1.64375, -5.77],
+							"post": [-2.54875, -1.64375, -4.77],
 							"lerp_mode": "catmullrom"
 						},
 						"3.2": {
-							"post": [-2.45, -1.49375, -5.775],
+							"post": [-2.45, -1.49375, -4.775],
 							"lerp_mode": "catmullrom"
 						}
 					}
@@ -324,9 +321,6 @@
 		},
 		"rifle_tilted_gun_fire": {
 			"animation_length": 0.35,
-			"extraData": {
-				"name": "rifle_tilted_gun_fire"
-			},
 			"bones": {
 				"right_arm": {
 					"rotation": {
@@ -377,37 +371,37 @@
 				"left_arm": {
 					"rotation": {
 						"0.0": {
-							"post": [-81.6394, 21.8734, 13.8227],
+							"post": [-97.256, 19.1934, -15.8852],
 							"lerp_mode": "catmullrom"
 						},
 						"0.2": {
-							"post": [-80.87422, 22.49248, 13.43493],
+							"post": [-98.02118, 18.57432, -16.27297],
 							"lerp_mode": "catmullrom"
 						},
 						"0.35": {
-							"post": [-81.6394, 21.8734, 13.8227],
+							"post": [-97.256, 19.1934, -15.8852],
 							"lerp_mode": "catmullrom"
 						}
 					},
 					"position": {
 						"0.0": {
-							"post": [-2.45, -1.5, -5.775],
+							"post": [-2.45, -1.5, -4.775],
 							"lerp_mode": "catmullrom"
 						},
 						"0.05": {
-							"post": [-2.45, -1.59375, -5.145],
+							"post": [-2.45, -1.59375, -4.145],
 							"lerp_mode": "catmullrom"
 						},
 						"0.1": {
-							"post": [-2.45, -1.58125, -6.025],
+							"post": [-2.45, -1.58125, -5.025],
 							"lerp_mode": "catmullrom"
 						},
 						"0.2": {
-							"post": [-2.45, -1.50625, -5.825],
+							"post": [-2.45, -1.50625, -4.825],
 							"lerp_mode": "catmullrom"
 						},
 						"0.35": {
-							"post": [-2.45, -1.5, -5.775],
+							"post": [-2.45, -1.5, -4.775],
 							"lerp_mode": "catmullrom"
 						}
 					}

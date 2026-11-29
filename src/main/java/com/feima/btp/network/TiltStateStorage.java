@@ -16,10 +16,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * （{@code GunSpreadMixin}）必须读 {@link #getSpreadMultiplier(UUID)}——
  * 由客户端通过 {@code ServerboundTiltPacket} 同步过来的倍率。
  * 这样客户端准星（{@code CacheValueMixin}）与服务端命中判定使用同一个数值。
+ *
+ * <p><b>服务端 clamp</b>：{@code setSpreadMultiplier} 对输入做范围校验，
+ * 超出 {@code [0, 2]} 的值直接移除条目（回退到 1.0）。客户端配置范围是
+ * {@code [0, 2]}，超出此范围说明来源可疑（恶意客户端篡改或数据损坏），
+ * 服务端不应接受。
  */
 public final class TiltStateStorage {
     private static final Map<UUID, Boolean> REMOTE_TILT_STATES = new ConcurrentHashMap<>();
     private static final Map<UUID, Float> SPREAD_MULTIPLIERS = new ConcurrentHashMap<>();
+
+    private static final float SPREAD_MULTIPLIER_MAX = 2.0f;
 
     private TiltStateStorage() {}
 
@@ -40,10 +47,16 @@ public final class TiltStateStorage {
     /**
      * 设置玩家的据枪散布倍率。1.0 表示无缩放——此时直接移除条目，
      * 避免 {@code getSpreadMultiplier} 走 Map 查找。
+     *
+     * <p>非法值（NaN / 无穷 / 负数 / 超过 {@code SPREAD_MULTIPLIER_MAX}）
+     * 直接移除，回退到 1.0。这是服务端对客户端输入的防御性校验——
+     * BTP 客户端配置范围是 {@code [0, 2]}，超出范围的输入不可信。
      */
     public static void setSpreadMultiplier(UUID playerId, float multiplier) {
         if (playerId == null) return;
-        if (!Float.isFinite(multiplier) || multiplier < 0.0f) {
+        if (!Float.isFinite(multiplier)
+                || multiplier < 0.0f
+                || multiplier > SPREAD_MULTIPLIER_MAX) {
             SPREAD_MULTIPLIERS.remove(playerId);
             return;
         }

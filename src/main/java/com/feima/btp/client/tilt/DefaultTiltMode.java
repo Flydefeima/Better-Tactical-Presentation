@@ -134,12 +134,16 @@ public final class DefaultTiltMode implements TiltMode {
                 if (isRealItemSwitch(player, currentMainHand)) {
                     TiltController.exitTilt();
                     mode = 0;
-                    if (rightPressed) {
+                    // 依据缓存 rightPressed 恢复瞄准前，必须校验物理右键仍按着；
+                    // 否则 RELEASE 事件丢失时会恢复一个已释放的按键状态（issue #3）。
+                    if (rightPressed && InputHelper.isPhysicalRightPressed()) {
                         if (TiltController.isHoldingGun(player)) {
                             TiltController.restoreAim(player);
                         } else {
                             forceStopAllActions(player);
                         }
+                    } else if (rightPressed) {
+                        rightPressed = false;
                     }
                 }
             } else if (!TiltController.isHoldingGun(player) && rightPressed) {
@@ -151,8 +155,12 @@ public final class DefaultTiltMode implements TiltMode {
         while (TOGGLE_TILT_KEY.consumeClick()) {}
         while (HOLD_TILT_KEY.consumeClick()) {}
 
+        // 缓存的 rightPressed 与物理状态失配的兜底分支：进入此分支意味着 RELEASE
+        // 事件已丢失，必须一并取消 TaCZ 瞄准并清 AimKey，否则 HOLD_TO_AIM 下 TaCZ
+        // 每 tick 重新 aim，开镜状态会残留（issue #3）。
         if (rightPressed && !InputHelper.isPhysicalRightPressed()) {
             TiltController.exitTilt();
+            TiltController.cancelAim(player);
             rightPressed = false;
             TiltController.releaseUseInput();
             suppressRightClick = false;

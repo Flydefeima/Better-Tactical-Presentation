@@ -48,7 +48,8 @@ public class BTPAnimator {
      *
      * <p>远程玩家的 loop 动画是循环的（永远 active），无法通过 {@code isActive()}
      * 判断"是否需要切枪刷新"。用 kind 缓存做增量对比，切枪后才重新加载。
-     * 在 {@link #resetState()} 与玩家退出时清空。
+     * 在 {@link #resetState()}、玩家登出、以及客户端 {@code EntityLeaveLevelEvent}
+     * 里清空对应 UUID。
      */
     private static final Map<UUID, TiltAnimNames.GunKind> REMOTE_KINDS = new HashMap<>();
 
@@ -56,7 +57,8 @@ public class BTPAnimator {
 
     private static GunKindState lastGunKindState = GunKindState.NONE;
     private static boolean lastFrameProne = false;
-    private static long fireStartMs = 0L;
+    /** fire 动画开始时间，{@link System#nanoTime()} 单调时钟。 */
+    private static long fireStartNs = 0L;
 
     public static boolean isTiltAnimationActive() {
         return STATE.isAnimActive();
@@ -71,19 +73,36 @@ public class BTPAnimator {
                 BTP_LAYER,
                 BTP_LAYER_PRIORITY,
                 player -> {
-                    ModifierLayer<IAnimation> layer =
-                            new ModifierLayer<>(null, TiltAdjust.getModifier(player));
+                    // 使用 BTPAnimationLayer 而非裸 ModifierLayer：
+                    // 1) FirstPersonMode.DISABLED 与 TaCZ 对齐
+                    // 2) MAX_FADES 防止未来新增调用点累积 fade 栈
+                    BTPAnimationLayer layer =
+                            new BTPAnimationLayer(null, TiltAdjust.getModifier(player));
                     layer.setAnimation(IdentityAnimation.INSTANCE);
                     return layer;
                 }
         );
     }
 
+    /**
+     * 清理远程玩家的动画 kind 缓存。
+     *
+     * <p>由客户端 {@code EntityLeaveLevelEvent} 调用——远程玩家离线 / 离开
+     * 视野时释放其条目。{@link TiltStateStorage#clearPlayer} 由同一事件配套
+     * 调用，两者共同避免长时间在线客户端的内存累积。
+     */
+    public static void clearRemoteKind(UUID playerId) {
+        if (playerId != null) {
+            REMOTE_KINDS.remove(playerId);
+        }
+    }
+
     public static void resetState() {
-        STATE.reset();
+        // 用 resetAll() 完整清理，包含 proneTransitionFrames——登出后应完全归零
+        STATE.resetAll();
         lastFrameProne = false;
         lastGunKindState = GunKindState.NONE;
-        fireStartMs = 0L;
+        fireStartNs = 0L;
         TiltAdjust.setApplying(false);
         TiltAdjust.setUseComplexCorrection(false);
         REMOTE_KINDS.clear();
@@ -95,6 +114,10 @@ public class BTPAnimator {
         if (!BTPMod.isPlayerAnimatorLoaded) return;
 
         Minecraft mc = Minecraft.getInstance();
+        // 暂停时（单人 Esc 菜单）时钟推进但 tickDelta 不前进，
+        // 继续 tick 会让 fade / fire 生命周期与渲染时间轴错位
+        if (mc.isPaused()) return;
+
         LocalPlayer local = mc.player;
 
         if (local != null && !mc.options.getCameraType().isFirstPerson()) {
@@ -115,10 +138,6 @@ public class BTPAnimator {
         ModifierLayer<IAnimation> layer = TiltLayerController.getLayer(player, BTP_LAYER);
         if (layer == null) return;
 
-        // 与 TaCZ 的 PlayerAnimatorCompat.canPlayAnimation 对齐：
-        // 游泳 / 爬梯 / 睡觉 / 滑翔时不播放任何 BTP 第三人称动画。
-        // 缺少此检查时，TaCZ 已停掉所有动画，但 BTP 层（priority 110）会继续
-        // 播放 tilt loop 覆盖 TaCZ 的空状态，导致视觉错乱。
         if (!PlayerAnimatorCompat.canPlayAnimation(player)) {
             hardClear(layer);
             return;
@@ -217,19 +236,10 @@ public class BTPAnimator {
         return TiltAnimNames.isPistol(stack) ? GunKindState.PISTOL : GunKindState.RIFLE;
     }
 
-    /**
-     * 远程玩家：只做「同步状态 → loop/Identity」的切换。
-     *
-     * <p>切枪检测用 {@link #REMOTE_KINDS} 缓存当前播放的 kind，与最新
-     * {@link TiltAnimNames#forGun(ItemStack)} 比对。循环动画永远 active，
-     * 不能只靠 {@code isActive()} 判断是否需要重建 player。
-     */
     private static void tickRemote(AbstractClientPlayer player) {
         ModifierLayer<IAnimation> layer = TiltLayerController.getLayer(player, BTP_LAYER);
         if (layer == null) return;
 
-        // 与 TaCZ 的 PlayerAnimatorCompat.canPlayAnimation 对齐：
-        // 游泳 / 爬梯 / 睡觉 / 滑翔时淡出到 Identity，避免 BTP 层覆盖 TaCZ 的空状态。
         if (!PlayerAnimatorCompat.canPlayAnimation(player)) {
             REMOTE_KINDS.remove(player.getUUID());
             IAnimation current = layer.getAnimation();
@@ -311,7 +321,7 @@ public class BTPAnimator {
         TiltAdjust.setUseComplexCorrection(false);
         layer.setAnimation(IdentityAnimation.INSTANCE);
         STATE.reset();
-        fireStartMs = 0L;
+        fireStartNs = 0L;
     }
 
     private static void playFire(LocalPlayer player) {
@@ -327,7 +337,7 @@ public class BTPAnimator {
         TiltAdjust.setUseComplexCorrection(true);
         layer.setAnimation(firePlayer);
         STATE.markFiring();
-        fireStartMs = System.currentTimeMillis();
+        fireStartNs = System.nanoTime();
     }
 
     /**
@@ -344,8 +354,8 @@ public class BTPAnimator {
     private static void tickFireLifecycle(LocalPlayer player, ModifierLayer<IAnimation> layer) {
         if (!STATE.isFiring()) return;
 
-        long elapsed = System.currentTimeMillis() - fireStartMs;
-        if (elapsed < FIRE_ANIMATION_DURATION_MS - FIRE_EARLY_CUT_MS) return;
+        long elapsedMs = (System.nanoTime() - fireStartNs) / 1_000_000L;
+        if (elapsedMs < FIRE_ANIMATION_DURATION_MS - FIRE_EARLY_CUT_MS) return;
 
         TiltAnimNames.GunKind kind = TiltAnimNames.forGun(player.getMainHandItem());
         KeyframeAnimationPlayer loopPlayer = AnimationRegistry.player(kind.fileId(), kind.loop());

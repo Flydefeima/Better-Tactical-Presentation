@@ -8,6 +8,7 @@ import com.feima.btp.config.TiltTriggerMode;
 import com.feima.btp.network.NetworkHandler;
 import com.feima.btp.network.ServerboundTiltPacket;
 import com.feima.btp.network.TiltStateStorage;
+import com.feima.btp.util.InputHelper;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.IGun;
@@ -18,6 +19,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
@@ -27,6 +29,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import static com.feima.btp.client.BTPEventHandler.HOLD_TILT_KEY;
+import static com.feima.btp.client.BTPEventHandler.TOGGLE_TILT_KEY;
 
 /**
  * 据枪状态机的中央控制器。
@@ -41,41 +44,29 @@ import static com.feima.btp.client.BTPEventHandler.HOLD_TILT_KEY;
  *   <li>分发其他输入事件到当前激活的 {@link TiltMode}</li>
  * </ul>
  *
- * <p><b>Hold 键</b>：由 {@link BTPConfig#enableHoldTilt} 控制是否启用。键位绑定
- * 沿用控制设置里的 {@code HOLD_TILT_KEY}——KeyMapping 本来就支持键盘或鼠标，
- * 玩家自行绑定即可。本配置只决定"是否响应这个绑定"，不改变绑定本身。
- * 关闭时 Hold 键事件被完全忽略，{@link TiltTriggerMode} 等其他触发逻辑不受影响。
+ * <p><b>NONE 模式契约</b>：{@link TiltTriggerMode#NONE} 下 {@code activeMode == null}，
+ * 但 Hold 键仍是跨模式基础能力。因此本类的 tick 逻辑<b>不能</b>因
+ * {@code activeMode == null} 整体 early return——必须在无 mode 时仍清空按键
+ * 队列、仍执行 {@link #suppressAimIfTilting} 与 {@link #forceReset}。
+ * 否则 HOLD_TO_AIM=true 时 TaCZ 每 tick 重新 aim 会抵消据枪，
+ * 且 TOGGLE/HOLD 键的 click 队列会无限累积。
  *
  * <p><b>Hold 键绑鼠标时的 cancel 契约</b>：{@link #onMouseInput} 在
  * {@link #handleHoldKey} 返回 true 时会 cancel 鼠标事件。因此
  * {@code handleHoldKey} 的返回值被严格定义为「<b>本次事件是否真正改变了
- * hold 状态</b>」——只有进入或退出 hold 时才返回 true。在"键匹配但不该触发"
- * 的场景（空手 / GUI 打开 / 重复 PRESS / 已退出后的 RELEASE）必须返回 false，
- * 让鼠标事件走 vanilla 逻辑（吃东西、交互、GUI 点击）。否则玩家绑定鼠标右键后
- * 空手右键吃东西、在 GUI 里右键点击全部会失效。
+ * hold 状态且应被 BTP 接管</b>」——GUI 打开时的 RELEASE 虽然会改变 hold 状态，
+ * 但不应 cancel（让 GUI 正常处理鼠标事件），因此返回 false。
  *
- * <p><b>本地玩家状态写入 TiltStateStorage</b>：{@code ServerboundTiltPacket.handle}
- * 只把包转发给追踪该玩家的<em>其他</em>客户端，发送者自己不会收到
- * {@code ClientboundTiltPacket}。为了让 {@code SprintBlockMixin} 能双端
- * 统一用 {@link TiltStateStorage#getTiltState} 查询，本类在
- * {@link #enterTilt} / {@link #exitTilt} / {@link #forceReset} 里主动写入
- * 本地玩家的状态。
+ * <p><b>事件优先级契约（{@code onClientTick}）</b>：
+ * TaCZ 的 {@code AimKey.onAimHoldingPreInput} 在 {@code TickEvent.ClientTickEvent.END}
+ * 每 tick 执行 {@code onAimInput(false)}，当 {@code HOLD_TO_AIM=true} 时会
+ * 重新 aim(true)。{@link #suppressAimIfTilting} 必须<b>在 TaCZ 之后执行</b>
+ * 才能压制成功——否则 TaCZ 会重新开镜，据枪失效。
  *
- * <p><b>散布倍率同步</b>：{@code BTPConfig.tiltSpreadMultiplier} 是 CLIENT 配置，
- * 服务端 {@code GunSpreadMixin} 读不到。因此本类在发包时把当前倍率一起发到
- * 服务端（见 {@link ServerboundTiltPacket}）。同步时机是进入/退出据枪——
- * 玩家在据枪中修改配置需下次据枪才生效，这是有意的简化。
- *
- * <p><b>AimKey 压制策略</b>：
- * <ul>
- *   <li>{@link #enterTilt} 瞬时清 {@code AimKey}，让 TaCZ 立刻停止 aim</li>
- *   <li>{@link #onClientTick} 在 {@code tilting == true} 时每 tick 调
- *       {@link #suppressAimIfTilting} 兜底——防止 {@code HOLD_TO_AIM = true}
- *       场景下 TaCZ 的 {@code onAimHoldingPreInput} 重新 aim 抵消据枪</li>
- *   <li>{@link #releaseUseInput} <b>不</b>碰 {@code AimKey}——
- *       {@link #restoreAim} 设置它后需要保持，否则"退出据枪后自动开镜"会失效
- *       （这是 BTP 的<em>设计选择</em>，不是 bug）</li>
- * </ul>
+ * <p>当前 {@code onClientTick} 显式声明 {@code EventPriority.LOWEST}，
+ * 保证本类在 TaCZ 之后执行。这是<b>对抗未来变化</b>的防御——如果依赖
+ * Forge 默认注册顺序（TaCZ 先加载 → 先执行），一旦 TaCZ 调整优先级或
+ * Forge 改变调度策略，压制就会静默失效（据枪时仍能开镜）。
  */
 @Mod.EventBusSubscriber(modid = BTPMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class TiltController {
@@ -179,9 +170,21 @@ public final class TiltController {
         sendTiltStateToServer(false);
     }
 
+    /**
+     * 强制重置据枪状态。
+     *
+     * <p><b>必须一并清 {@code holdActive}</b>：调用点
+     * {@code onClientTick} 的 {@code if (tilting && !isHoldingGun(player)) forceReset();}
+     * 覆盖「按住 HOLD 键期间切到非枪物品」的场景。如果只清 {@code tilting}
+     * 不清 {@code holdActive}，玩家重新持枪后按 HOLD 键时，
+     * {@code handleHoldKey} 的 {@code if (!holdActive)} 会因 holdActive 仍为
+     * true 而跳过 {@code enterTilt}，反而在松开 HOLD 键时才进入据枪——
+     * 按键语义完全颠倒。
+     */
     public static void forceReset() {
         boolean wasTilting = tilting;
         tilting = false;
+        holdActive = false;
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             TiltStateStorage.setTiltState(player.getUUID(), false);
@@ -197,16 +200,6 @@ public final class TiltController {
     // 辅助方法（供 Mode 复用）
     // ============================================================
 
-    /**
-     * 恢复瞄准状态。设置 {@code AimKey.setDown(true)} 是为了让 TaCZ 的
-     * {@code onAimHoldingPreInput}（{@code HOLD_TO_AIM = true} 时每 tick 检查
-     * {@code AimKey.isDown()}）保持 aim。
-     *
-     * <p><b>不要在任何后续路径调用 {@link #releaseUseInput} 清掉 {@code AimKey}</b>——
-     * 否则本方法的效果会被下个 tick 的 TaCZ 逻辑抵消。
-     *
-     * <p>「退出据枪后自动开镜」是 BTP 的<em>设计选择</em>，并非 bug。
-     */
     public static void restoreAim(LocalPlayer player) {
         if (player == null) return;
         IClientPlayerGunOperator op = IClientPlayerGunOperator.fromLocalPlayer(player);
@@ -230,14 +223,6 @@ public final class TiltController {
         return IGun.mainHandHoldGun(player);
     }
 
-    /**
-     * 释放鼠标右键输入。**只清 vanilla {@code keyUse}**。
-     *
-     * <p><b>不要在这里清 TaCZ 的 {@code AimKey}</b>：{@link #restoreAim} 依赖
-     * {@code AimKey.setDown(true)} 让 TaCZ 的 {@code onAimHoldingPreInput}
-     * 保持瞄准。若本方法清掉它，{@link #restoreAim} 会被下个 tick 的 TaCZ
-     * 逻辑抵消，导致"退出据枪后自动开镜"失效。
-     */
     public static void releaseUseInput() {
         Minecraft.getInstance().options.keyUse.setDown(false);
     }
@@ -296,47 +281,31 @@ public final class TiltController {
     /**
      * 处理 Hold 键输入。
      *
-     * <p><b>类型契约</b>：{@code HOLD_TILT_KEY} 可以是键盘（{@code KEYSYM}）或鼠标
-     * （{@code MOUSE}）绑定。本方法用 {@code isMouseEvent} 参数区分事件来源，
-     * 并校验绑定类型与事件类型一致——避免"键盘 keyCode 恰好等于鼠标 button 号"
-     * 这类隐式碰撞。虽然当前两个码空间不重叠（键盘 32~348 / 鼠标 0~7），
-     * 但类型校验让语义从"碰巧对"变成"设计对"，防止未来引入新输入类型时回归。
-     *
-     * <p><b>返回值语义</b>：<b>只有真正进入或退出 hold 状态时才返回 true</b>。
-     * 调用方（{@link #onMouseInput}）在返回 true 时会 cancel 事件。若在"匹配键
-     * 但不触发 hold"的场景（空手 / GUI 打开 / 重复 PRESS / 已退出后的 RELEASE）
-     * 也返回 true，会误吃鼠标事件，导致绑鼠标右键时右键的正常功能
-     * （吃东西、交互、GUI 点击）全部失效。
-     *
-     * <p><b>click 队列清理</b>：键匹配后立即 {@code while (consumeClick())} 清空
-     * {@code HOLD_TILT_KEY} 的 click 计数。这些 click 对 BTP 无意义（hold 状态用
-     * {@code holdActive} 跟踪，不依赖 KeyMapping 的 clickCount），清空避免堆积到
-     * 后续 tick 被 vanilla {@code handleKeybinds} 意外处理。
-     *
-     * @param isMouseEvent 当前事件是否来自 {@code InputEvent.MouseButton}
-     * @return true 表示本次事件已进入/退出 hold 状态，调用方应 cancel 事件
+     * <p><b>返回值语义</b>：<b>只有「改变 hold 状态且应被 BTP 接管」时返回 true</b>。
+     * 特别地：
+     * <ul>
+     *   <li>PRESS 在 GUI 打开时<b>不</b>进入 hold，也不消费——让 GUI 正常点击</li>
+     *   <li>RELEASE 在 GUI 打开时<b>会</b>退出 hold（状态更新），但<b>不</b>消费
+     *       ——避免 cancel 鼠标事件导致 GUI 拖拽卡住</li>
+     *   <li>NONE 模式下的 RELEASE 在右键仍按着时需显式 {@link #restoreAim}：
+     *       {@link #enterTilt} 清了 TaCZ 的 {@code AimKey}，而无 mode 时没人
+     *       调 {@code onHoldKeyReleased}，需要在此补上</li>
+     * </ul>
      */
     private static boolean handleHoldKey(Minecraft mc, LocalPlayer player,
                                          int keyOrButton, int action, boolean isMouseEvent) {
-        // 由 BTPConfig.enableHoldTilt 控制是否响应 HOLD_TILT_KEY 绑定。
-        // 绑定本身不变——KeyMapping 支持键盘和鼠标，玩家在控制设置里自行绑定。
         if (!BTPConfig.enableHoldTilt) return false;
 
-        // 类型校验：绑定类型必须与事件来源一致。
         InputConstants.Key bound = HOLD_TILT_KEY.getKey();
         boolean boundIsMouse = bound.getType() == InputConstants.Type.MOUSE;
         if (boundIsMouse != isMouseEvent) return false;
 
-        // 键码校验。
         if (keyOrButton != bound.getValue()) return false;
 
-        // 只响应 PRESS / RELEASE（REPEAT 是 OS 按键重复，对 hold 状态无意义）。
         if (action != GLFW.GLFW_PRESS && action != GLFW.GLFW_RELEASE) return false;
 
-        // 键匹配。清空 click 队列，避免累积到后续 tick。
         while (HOLD_TILT_KEY.consumeClick()) {}
 
-        // 空手：不进入新 hold；若已在 hold 中（物品被切走），退出 hold 并消费本次事件。
         if (!isHoldingGun(player)) {
             if (holdActive) {
                 holdActive = false;
@@ -347,14 +316,12 @@ public final class TiltController {
         }
 
         if (action == GLFW.GLFW_PRESS) {
-            // GUI 打开时不进入 hold，也不消费——让 GUI 正常处理鼠标点击。
             if (mc.screen != null) return false;
             if (!holdActive) {
                 holdActive = true;
                 enterTilt(true);
                 return true;
             }
-            // 已在 hold 中收到重复 PRESS（keyboard auto-repeat / 鼠标抖动），不消费。
             return false;
         }
 
@@ -365,10 +332,14 @@ public final class TiltController {
             TiltMode mode = ensureMode();
             if (mode != null) {
                 mode.onHoldKeyReleased(player);
+            } else if (InputHelper.isPhysicalRightPressed()) {
+                // NONE 模式：enterTilt 清了 AimKey，无 mode 可回调，显式恢复瞄准。
+                // 这是 BTP 的「退出据枪后自动开镜」设计在 NONE 模式下的对齐行为。
+                restoreAim(player);
             }
-            return true;
+            // GUI 打开时不 cancel 事件——状态已更新，但让 GUI 正常处理鼠标
+            return mc.screen == null;
         }
-        // 从未进入 hold（比如进入前就松开了），不消费。
         return false;
     }
 
@@ -422,7 +393,17 @@ public final class TiltController {
         }
     }
 
-    @SubscribeEvent
+    /**
+     * 每 tick 的状态维护。
+     *
+     * <p><b>显式 {@code EventPriority.LOWEST} 的原因</b>：
+     * TaCZ 的 {@code AimKey.onAimHoldingPreInput} 在 {@code ClientTickEvent.END}
+     * 每 tick 重设 aim。{@link #suppressAimIfTilting} 必须在 TaCZ 之后执行才能压制成功。
+     * 依赖 Forge 默认注册顺序（TaCZ 先加载 → 先执行）是脆弱的：
+     * 一旦 TaCZ 调整优先级或 Forge 改变调度策略，压制就会静默失效。
+     * 显式声明 LOWEST 让「BTP 在 TaCZ 之后」成为契约而非巧合。
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
 
@@ -430,9 +411,6 @@ public final class TiltController {
         LocalPlayer player = mc.player;
         if (player == null) return;
 
-        // 防御性清理：玩家在 hold 按住期间把 enableHoldTilt 改成 false，
-        // 后续不会再有匹配的 RELEASE 事件到达 handleHoldKey，
-        // holdActive 会卡住。这里主动结束 hold 状态。
         if (!BTPConfig.enableHoldTilt && holdActive) {
             holdActive = false;
             exitTilt();
@@ -453,9 +431,17 @@ public final class TiltController {
             activeMode = desiredMode;
         }
 
-        if (activeMode == null) return;
-        activeMode.onClientTick(mc, player);
+        // 无 mode（NONE 模式）时也要清按键队列，否则 TOGGLE/HOLD 键的 click 累积
+        if (activeMode != null) {
+            activeMode.onClientTick(mc, player);
+        } else {
+            while (TOGGLE_TILT_KEY.consumeClick()) {}
+            while (HOLD_TILT_KEY.consumeClick()) {}
+        }
 
+        // 以下逻辑<b>不</b>依赖 activeMode——NONE 模式下 Hold 键据枪同样需要：
+        // - suppressAimIfTilting：HOLD_TO_AIM=true 时 TaCZ 每 tick 重新 aim 会抵消据枪
+        // - forceReset：持枪切空手时状态需要清理
         if (tilting) {
             suppressAimIfTilting(player);
         }

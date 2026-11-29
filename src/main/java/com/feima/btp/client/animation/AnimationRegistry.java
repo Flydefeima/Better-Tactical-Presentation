@@ -3,6 +3,7 @@ package com.feima.btp.client.animation;
 import com.feima.btp.BTPLog;
 import com.feima.btp.mixin.compat.PlayerAnimatorAssetAccessorMixin;
 import com.tacz.guns.compat.playeranimator.animation.PlayerAnimatorAssetManager;
+import dev.kosmx.playerAnim.api.firstPerson.FirstPersonMode;
 import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
 import dev.kosmx.playerAnim.core.data.KeyframeAnimation;
 import net.minecraft.resources.ResourceLocation;
@@ -19,6 +20,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * TaCZ 在资源包重载时会整体替换 {@code PlayerAnimatorAssetManager.animations}
  * （先 {@code animations.clear()} 再 {@code putAll()}），
  * 缓存旧的 player 会指向已失效的动画数据。
+ *
+ * <p><b>动画名小写契约</b>：TaCZ 在 {@code PlayerAnimatorAssetManager.putAnimation}
+ * / {@code prepare} 里用 {@code PlayerAnimationRegistry.serializeTextToString(name)
+ * .toLowerCase(Locale.ENGLISH)} 注册动画名。{@link TiltAnimNames} 里的所有常量
+ * 必须保持小写，否则 {@link PlayerAnimatorAssetManager#getAnimations} 会静默
+ * 返回 {@code Optional.empty()}。
+ *
+ * <p><b>FirstPersonMode</b>：返回的 player 显式设为 {@code DISABLED}，
+ * 与 TaCZ 的 {@code PlayerAnimationLayer.getFirstPersonMode} 对齐。BTP 的
+ * 据枪动画只应在第三人称生效；第一人称手臂渲染若读到 BTP 关键帧会干扰
+ * vanilla 视角。
  *
  * <p><b>日志去重</b>：本方法在 tick 高频路径被调用（本地 + 远程 + fire），
  * 动画缺失时每帧 warn 会刷屏。用一个永不清理的 Set 做去重，每个
@@ -53,6 +65,7 @@ public final class AnimationRegistry {
             }
             return null;
         }
-        return new KeyframeAnimationPlayer(anim.get());
+        return new KeyframeAnimationPlayer(anim.get())
+                .setFirstPersonMode(FirstPersonMode.DISABLED);
     }
 }

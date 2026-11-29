@@ -9,7 +9,7 @@ ext {
 }
 
 group = 'com.feima.btp'
-version = '2.0.2'
+version = '2.1.1'
 archivesBaseName = 'BetterTacticalPresentation'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)

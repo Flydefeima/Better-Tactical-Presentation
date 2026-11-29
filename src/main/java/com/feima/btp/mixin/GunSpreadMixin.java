@@ -33,16 +33,35 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * {@link AbstractGunItem} 对实际枪械<b>完全不生效</b>。必须同时 mixin 子类。
  *
  * <p><b>方法签名契约</b>（TaCZ 1.2.0 两个类的签名完全一致）：
- * {@code doBulletSpread(ShooterDataHolder, ItemStack, LivingEntity, Projectile,
- * int, float processedSpeed, float inaccuracy, float pitch, float yaw)}。
+ * <pre>{@code
+ * doBulletSpread(ShooterDataHolder dataHolder, ItemStack gunItem,
+ *                LivingEntity shooter, Projectile projectile,
+ *                int bulletCnt, float processedSpeed,
+ *                float inaccuracy, float pitch, float yaw)
+ * }</pre>
  * {@code @ModifyVariable} 的 {@code ordinal = 1, argsOnly = true} 精确指向
- * 参数中的第 2 个 float（{@code inaccuracy}）。
+ * 参数中的第 2 个 float（{@code inaccuracy}，第 7 位参数）。
+ *
+ * <p><b>回调参数列表与目标方法参数位一一对应</b>：
+ * <table border="1">
+ *   <tr><th>回调参数</th><th>对应目标方法参数</th></tr>
+ *   <tr><td>{@code originalInaccuracy}</td><td>要修改的 {@code inaccuracy}（第 7 位）</td></tr>
+ *   <tr><td>{@code dataHolder}</td><td>第 1 位</td></tr>
+ *   <tr><td>{@code gunItem}</td><td>第 2 位</td></tr>
+ *   <tr><td>{@code shooter}</td><td>第 3 位</td></tr>
+ *   <tr><td>{@code projectile}</td><td>第 4 位</td></tr>
+ *   <tr><td>{@code bulletCnt}</td><td>第 5 位</td></tr>
+ *   <tr><td>{@code processedSpeed}</td><td>第 6 位</td></tr>
+ *   <tr><td>{@code inaccuracy}</td><td>第 8 位（实际是目标方法的 {@code pitch}）</td></tr>
+ *   <tr><td>{@code pitch}</td><td>第 9 位（实际是目标方法的 {@code yaw}）</td></tr>
+ * </table>
  *
  * <p><b>已知边界</b>：
  * <ul>
  *   <li>若枪包在 {@code shoot} Lua 脚本里提供 {@code calcSpread} 函数，
- *       它会返回自定义散布向量覆盖 {@code inaccuracy}——此时本 mixin
- *       修改的 {@code inaccuracy} 参数<b>不生效</b>。</li>
+ *       本 mixin 修改后的 {@code inaccuracy} 会作为<b>入参</b>传给该函数。
+ *       若 Lua 返回自定义散布向量（二维表），最终散布以 Lua 返回值为准——
+ *       本 mixin 的修改仅影响 Lua 输入，不直接影响最终散布。</li>
  *   <li>若 TaCZ 未来新增其他 {@link AbstractGunItem} 子类并覆写
  *       {@code doBulletSpread}，需同步加入本 {@code @Mixin} 的
  *       {@code value} 数组。</li>
@@ -69,6 +88,7 @@ public class GunSpreadMixin {
             Projectile projectile,
             int bulletCnt,
             float processedSpeed,
+            float inaccuracy,
             float pitch,
             float yaw) {
         if (shooter == null) {

@@ -16,35 +16,40 @@ import java.util.Optional;
 /**
  * BTP 上半身据枪姿态修正。
  *
- * <p><b>静态字段契约</b>：{@code applying / useComplexCorrection / weight / ...}
- * 全部为 {@code static}，**只有本地玩家实例**会读写。远程玩家实例走
- * {@code !isLocal} 分支，只读 {@link TiltStateManager}，不碰静态 fade 状态。
- * 这一假定在未来支持分屏或多本地玩家前不会变化。
+ * <p>POSITION：仅步枪左手绕右手枢轴旋转，旋转量 clamp 到
+ * [-maxUp, +maxDown]，超限后位置冻结在边界。
  *
- * <p><b>与 TaCZ 的 rotation 层叠加（结论：不会翻倍，已实测确认）</b>：
- * TaCZ 的 {@code AdjustmentYRotModifier} 挂在 ROTATION_ANIMATION 层（priority 96），
- * 与 BTP 层（priority 110）是各自独立的 ModifierLayer，不会对同一骨骼重复施加
- * 同一份 pitch。已实际验证：据枪抬头 30° 时第三人称头/手臂姿态与预期一致，
- * 不会比 TaCZ 单独 aim 时更夸张。
+ * <p>ROTATION 左手：
+ * <ul>
+ *   <li><b>步枪</b>：未超限时按方向乘系数；超限后保持到达限制时的旋转量，
+ *       再叠加超限部分的原始 pitch 增量（边界连续、单调）。</li>
+ *   <li><b>手枪</b>：直接 {@code composeParentPitch(pitch)}，不应用系数
+ *       和超限分段——保持手枪动画的原样表现。</li>
+ * </ul>
  *
- * <p>{@link #composeParentPitch} 做的是完整 roll 复合（矩阵乘法），
- * 而非简单相加，能正确处理 BTP 自身接收到的骨骼旋转。不要"检测到 rotation
- * 层就跳过"——那会丢失 roll 复合，导致第三人称手臂朝向错误。
- *
- * <p><b>不要在任何 review / 重构中重新提出"pitch 是否翻倍"的疑问</b>：
- * 该问题已在多次开发讨论中排查并实测确认，答案是<b>不会</b>。此注释即为最终结论。
+ * <p><b>判定基准是输入 pitch 的绝对角度</b>（不含动画关键帧的绝对角度）。
  */
 public class TiltAdjust extends AdjustmentModifier {
     private static final float GIMBAL_EPSILON = 1.0e-5f;
 
-    // ===== 本地玩家的全局状态：只有本地玩家使用 =====
+    /** 右手握把 init offset，左手绕此点做 pitch 旋转。 */
+    private static final Vec3f RIFLE_LEFT_ARM_PIVOT_FALLBACK = new Vec3f(-5, 2, 0);
+
+    /** 左手 ROTATION pitch 系数（仅步枪）。 */
+    private static final float UP_PITCH_MULTIPLIER = 1.5f;
+    private static final float DOWN_PITCH_MULTIPLIER = 1.0f;
+
+    /** 左手旋转角度硬编码上限（仅步枪）。 */
+    private static final float MAX_UP_RAD = 30.0f * Mth.DEG_TO_RAD;
+    private static final float MAX_DOWN_RAD = 30.0f * Mth.DEG_TO_RAD;
+
     private static boolean applying = false;
     private static boolean useComplexCorrection = false;
 
     private static float weight = 0.0f;
     private static float weightStart = 0.0f;
     private static float weightTarget = 0.0f;
-    private static long fadeStartMs = 0L;
+    private static long fadeStartNs = 0L;
     private static long fadeDurationMs = 1L;
     private static boolean fading = false;
 
@@ -69,7 +74,7 @@ public class TiltAdjust extends AdjustmentModifier {
     public static void startFadeIn(long durationMs) {
         weightStart = weight;
         weightTarget = 1.0f;
-        fadeStartMs = System.currentTimeMillis();
+        fadeStartNs = System.nanoTime();
         float delta = Math.abs(weightTarget - weightStart);
         fadeDurationMs = Math.max(1L, (long) (durationMs * delta));
         fading = true;
@@ -78,7 +83,7 @@ public class TiltAdjust extends AdjustmentModifier {
     public static void startFadeOut(long durationMs) {
         weightStart = weight;
         weightTarget = 0.0f;
-        fadeStartMs = System.currentTimeMillis();
+        fadeStartNs = System.nanoTime();
         float delta = Math.abs(weightTarget - weightStart);
         fadeDurationMs = Math.max(1L, (long) (durationMs * delta));
         fading = true;
@@ -86,19 +91,17 @@ public class TiltAdjust extends AdjustmentModifier {
 
     private static float currentWeight() {
         if (fading) {
-            long elapsed = System.currentTimeMillis() - fadeStartMs;
-            if (elapsed >= fadeDurationMs) {
+            long elapsedMs = (System.nanoTime() - fadeStartNs) / 1_000_000L;
+            if (elapsedMs >= fadeDurationMs) {
                 weight = weightTarget;
                 fading = false;
             } else {
-                float t = (float) elapsed / fadeDurationMs;
+                float t = (float) elapsedMs / fadeDurationMs;
                 weight = weightStart + (weightTarget - weightStart) * t;
             }
         }
         return weight;
     }
-
-    // ===== 实例状态 =====
 
     private final AbstractClientPlayer player;
     private final boolean isLocal;
@@ -106,8 +109,6 @@ public class TiltAdjust extends AdjustmentModifier {
     private TiltAdjust(AbstractClientPlayer player) {
         super(partName -> Optional.empty());
         this.player = player;
-        // 用 instanceof 而非 Minecraft.getInstance().player：
-        // registerFactory 在玩家实例创建时调用，此刻 mc.player 可能尚未赋值
         this.isLocal = player instanceof LocalPlayer;
     }
 
@@ -122,48 +123,88 @@ public class TiltAdjust extends AdjustmentModifier {
                                          @NotNull Vec3f value0) {
         Vec3f animated = super.get3DTransform(partName, type, tickDelta, value0);
 
-        if (type != TransformType.ROTATION || !isActive() || shouldPauseViewAdjustment()) {
+        if (!isActive() || shouldPauseViewAdjustment()) {
             return animated;
         }
 
         float w;
         if (isLocal) {
-            // 本地玩家：沿用原有的 fade 状态机
             if (!applying) return animated;
             w = currentWeight();
         } else {
-            // 远程玩家：无 fade 状态，直接用同步状态驱动，权重恒为 1
             if (!TiltStateManager.isTilting(player)) return animated;
             w = 1.0f;
         }
 
         if (w <= 0.0f) return animated;
 
-        float partialTick = Minecraft.getInstance().getPartialTick();
-        float pitch = Mth.wrapDegrees(Mth.lerp(partialTick, player.xRotO, player.getXRot()));
+        float pitch = Mth.wrapDegrees(Mth.lerp(tickDelta, player.xRotO, player.getXRot()));
         float pitchRadians = pitch * Mth.DEG_TO_RAD * w;
+
+        boolean isRifle = !TiltAnimNames.isPistol(player.getMainHandItem());
+
+        // ============================================================
+        // POSITION：仅步枪左手 → 绕右手枢轴旋转（贴合护木）
+        // ============================================================
+        // 手枪不进入此分支，POSITION 原样返回。
+        if (type == TransformType.POSITION && "leftArm".equals(partName) && isRifle) {
+            float limitedPitch = Mth.clamp(pitchRadians, -MAX_UP_RAD, MAX_DOWN_RAD);
+            Vec3f gunPivot = super.get3DTransform("rightArm", type, tickDelta, RIFLE_LEFT_ARM_PIVOT_FALLBACK);
+            return rotateAroundPivot(animated, gunPivot, limitedPitch);
+        }
+
+        if (type != TransformType.ROTATION) return animated;
+
+        // ============================================================
+        // ROTATION
+        // ============================================================
 
         if ("rightArm".equals(partName)) {
             return composeParentPitch(animated, pitchRadians);
         }
 
         if ("leftArm".equals(partName)) {
-            // 远程玩家没有「据枪/普通」区分——只有同步过来才知道是不是倾斜
-            // 统一用复杂修正更稳（姿态与本地一致）
-            if (useComplexCorrection || !isLocal) {
+            if (!isRifle) {
+                // 手枪：原始行为，无系数、无超限分段。
                 return composeParentPitch(animated, pitchRadians);
             }
-            return animated.add(new Vec3f(pitchRadians, 0, 0));
+
+            // 步枪：系数 + 超限分段。
+            float baseMultiplier = pitch < 0.0f ? UP_PITCH_MULTIPLIER : DOWN_PITCH_MULTIPLIER;
+            float sign = pitch < 0.0f ? -1.0f : 1.0f;
+            float limitRad = pitch < 0.0f ? MAX_UP_RAD : MAX_DOWN_RAD;
+            float absPitch = Math.abs(pitchRadians);
+
+            float rotationPitch;
+            if (absPitch <= limitRad) {
+                rotationPitch = pitchRadians * baseMultiplier;
+            } else {
+                // 超限：保持到达限制时的旋转量，再叠加超限部分的原始增量。
+                float heldRotation = sign * limitRad * baseMultiplier;
+                float extraPitch = pitchRadians - sign * limitRad;
+                rotationPitch = heldRotation + extraPitch;
+            }
+            return composeParentPitch(animated, rotationPitch);
         }
 
         if ("head".equals(partName)) {
             if (isVisuallyCrawling()) {
-                return applyCrawlingHeadYaw(animated, partialTick, w);
+                return applyCrawlingHeadYaw(animated, tickDelta, w);
             }
             return animated.add(new Vec3f(pitchRadians, 0, 0));
         }
 
         return animated;
+    }
+
+    /** 把 position 相对 pivot 的 (y, z) 偏移绕 X 轴旋转 pitch 弧度。 */
+    static Vec3f rotateAroundPivot(Vec3f position, Vec3f pivot, float pitch) {
+        float y = position.getY() - pivot.getY();
+        float z = position.getZ() - pivot.getZ();
+        float sin = (float) Math.sin(pitch);
+        float cos = (float) Math.cos(pitch);
+        return new Vec3f(position.getX(), pivot.getY() + cos * y - sin * z,
+                pivot.getZ() + sin * y + cos * z);
     }
 
     private boolean shouldPauseViewAdjustment() {
@@ -175,13 +216,14 @@ public class TiltAdjust extends AdjustmentModifier {
         return !player.isSwimming() && player.getPose() == Pose.SWIMMING;
     }
 
-    private Vec3f applyCrawlingHeadYaw(Vec3f animated, float partialTick, float w) {
-        float bodyYaw = Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
-        float headYaw = Mth.rotLerp(partialTick, player.yHeadRotO, player.yHeadRot);
+    private Vec3f applyCrawlingHeadYaw(Vec3f animated, float tickDelta, float w) {
+        float bodyYaw = Mth.rotLerp(tickDelta, player.yBodyRotO, player.yBodyRot);
+        float headYaw = Mth.rotLerp(tickDelta, player.yHeadRotO, player.yHeadRot);
         float relativeYaw = Mth.clamp(Mth.wrapDegrees(headYaw - bodyYaw), -85.0f, 85.0f);
         return animated.add(new Vec3f(0.0f, 0.0f, -relativeYaw * Mth.DEG_TO_RAD * w));
     }
 
+    /** Rx(pitch) 左乘到骨骼的 ZYX 欧拉旋转，再分解回 ZYX 欧拉角。 */
     static Vec3f composeParentPitch(Vec3f rotation, float pitch) {
         float armPitch = rotation.getX();
         float yaw = rotation.getY();

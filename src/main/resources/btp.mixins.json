@@ -12,7 +12,9 @@
     "GunStateMixin",
     "SprintBlockMixin",
     "CrosshairMixin",
-    "ZoomKeyMixin"
+    "ZoomKeyMixin",
+    "GunRecoilMixin",
+    "InnerThirdPersonManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

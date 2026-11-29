@@ -6,6 +6,7 @@ import com.feima.btp.client.animation.AnimationRegistry;
 import com.feima.btp.client.animation.BTPAnimator;
 import com.feima.btp.client.animation.TiltAnimNames;
 import com.feima.btp.client.compat.TaCZLabsCompat;
+import com.feima.btp.network.TiltStateStorage;
 import com.feima.btp.util.BTPTipsHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -15,10 +16,28 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
+/**
+ * BTP 客户端生命周期事件入口。
+ *
+ * <p><b>远程玩家缓存清理</b>：客户端进程独立于服务端，{@code PlayerLoggedOutEvent}
+ * 只在逻辑服务端触发。远程玩家离线时客户端需要自己的清理路径——
+ * {@link #onEntityLeaveLevel(EntityLeaveLevelEvent)} 覆盖：
+ * <ul>
+ *   <li>远程玩家真正离线（服务端移除 entity，客户端收到 remove packet）</li>
+ *   <li>远程玩家离开客户端视野（chunk unload，entity 被移除）</li>
+ * </ul>
+ * 清理 {@link TiltStateStorage} 与 {@link BTPAnimator#clearRemoteKind}，
+ * 避免长时间在线客户端的两个 Map 累积。玩家重新进入视野时：
+ * <ul>
+ *   <li>{@code TiltStateStorage} 依赖服务端 {@code PlayerEvent.StartTracking} 补发</li>
+ *   <li>{@code REMOTE_KINDS} 由 {@code BTPAnimator.tickRemote} 自然重建</li>
+ * </ul>
+ */
 @Mod.EventBusSubscriber(modid = BTPMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class BTPEventHandler {
 
@@ -52,6 +71,35 @@ public final class BTPEventHandler {
     public static void onPlayerLoggedIn(ClientPlayerNetworkEvent.LoggingIn event) {
         hasChecked = false;
         loginDelayTicks = 20;
+    }
+
+    /**
+     * 远程玩家离开客户端 Level 时清理其缓存条目。
+     *
+     * <p>触发场景：
+     * <ul>
+     *   <li>远程玩家真正离线（服务端 PlayerLoggedOutEvent 后，客户端收到
+     *       remove packets）</li>
+     *   <li>远程玩家离开客户端视野（chunk unload）</li>
+     * </ul>
+     * 两种情况清理都是安全的：如果玩家重新进入视野，{@code TiltStateStorage}
+     * 会依赖服务端 {@code StartTracking} 补发（见 {@code ServerEventHandler}），
+     * {@code REMOTE_KINDS} 由 {@code BTPAnimator.tickRemote} 自然重建。
+     *
+     * <p>本地玩家跳过——本地玩家的状态由 {@link #onPlayerLogout} 统一清理。
+     */
+    @SubscribeEvent
+    public static void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
+        if (!event.getLevel().isClientSide()) return;
+        if (!(event.getEntity() instanceof Player player)) return;
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == player) return;
+
+        TiltStateStorage.clearPlayer(player.getUUID());
+        if (BTPMod.isPlayerAnimatorLoaded) {
+            BTPAnimator.clearRemoteKind(player.getUUID());
+        }
     }
 
     @SubscribeEvent

@@ -1,6 +1,7 @@
 package com.feima.btp;
 
 import com.feima.btp.config.BTPConfig;
+import com.feima.btp.config.BTPHudConfig;
 import com.feima.btp.network.NetworkHandler;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.fml.ModList;
@@ -25,10 +26,8 @@ public class BTPMod {
 
         if (FMLEnvironment.dist.isClient()) {
             ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, BTPConfig.SPEC, "btp-client.toml");
+            ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, BTPHudConfig.SPEC, "btp-hud.toml");
 
-            // 与 TaCZ 一致：构造期用 ModLoadingContext.get().registerExtensionPoint 注册。
-            // 未装 Cloth Config 也安全——lambda 体里通过 isLoaded 决定是否引用
-            // BTPMenuIntegration.getConfigScreen（首次执行 lambda 时才触发 Cloth Config 类加载）。
             try {
                 com.feima.btp.client.compat.cloth.BTPMenuIntegration.registerModsPage();
             } catch (Throwable e) {

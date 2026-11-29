@@ -25,7 +25,11 @@ import static com.feima.btp.client.BTPEventHandler.TOGGLE_TILT_KEY;
  *   <li>B 键禁用</li>
  * </ul>
  *
- * <p>Hold 键由 {@link TiltController} 独立处理，本类不参与。
+ * <p><b>短按释放的 aim toggle 契约</b>：{@code onMouseInput} 的 RELEASE 分支
+ * 和 {@code onClientTick} 的物理松开兜底分支都会执行"短按 toggle aim"。
+ * 两者调用同一个 {@link #handleShortPressRelease(LocalPlayer)}，确保在
+ * RELEASE 事件被其他模组 cancel 时行为一致——否则会出现"点一下右键，
+ * 有时能切瞄准，有时不能"的偶发 bug。
  *
  * <p><b>定时器代际契约</b>：{@code tiltTimerGeneration} 是单调递增的计数器。
  * 每次 press 都会递增并捕获当前值；lambda 在 {@code Minecraft.execute} 中
@@ -45,10 +49,6 @@ public final class LongPressTiltMode implements TiltMode {
     private int lastSelectedSlot = -1;
     private boolean initialized = false;
 
-    /**
-     * 定时器代际。{@code volatile} 保证 SCHEDULER 线程与主线程之间的可见性；
-     * 真正的正确性由「executor 里校验 gen」保证，而非字段本身。
-     */
     private volatile long tiltTimerGeneration = 0;
     private volatile ScheduledFuture<?> tiltTimerTask = null;
 
@@ -58,10 +58,6 @@ public final class LongPressTiltMode implements TiltMode {
     public String id() {
         return "long_press";
     }
-
-    // ============================================================
-    // 事件处理
-    // ============================================================
 
     @Override
     public void onKeyInput(Minecraft mc, LocalPlayer player, int keyCode, int action) {
@@ -96,7 +92,6 @@ public final class LongPressTiltMode implements TiltMode {
             final long gen = ++tiltTimerGeneration;
             tiltTimerTask = TiltController.SCHEDULER.schedule(() -> {
                 Minecraft.getInstance().execute(() -> {
-                    // 代际校验：如果 press 之后又发生了 cancel/新 press，直接退出。
                     if (gen != tiltTimerGeneration) {
                         return;
                     }
@@ -128,15 +123,7 @@ public final class LongPressTiltMode implements TiltMode {
                 TiltController.exitTilt();
                 rightLongPressTiltTriggered = false;
             } else {
-                boolean targetAim = !wasAimBeforePress;
-                if (targetAim) {
-                    TiltController.restoreAim(player);
-                } else {
-                    TiltController.cancelAim(player);
-                }
-                if (BTPConfig.showLongPressTiltMessages && targetAim) {
-                    BTPTipsHelper.sendAimOnMessage(player);
-                }
+                handleShortPressRelease(player);
             }
 
             TiltController.releaseUseInput();
@@ -174,13 +161,16 @@ public final class LongPressTiltMode implements TiltMode {
             return;
         }
 
-        // 物理松开检测
+        // 物理松开兜底：RELEASE 事件可能被其他模组 cancel，靠物理状态兜底
         if (rightPressed && !InputHelper.isPhysicalRightPressed()) {
             rightPressed = false;
             cancelTiltTimer();
             if (rightLongPressTiltTriggered) {
                 TiltController.exitTilt();
                 rightLongPressTiltTriggered = false;
+            } else {
+                // 短按：与 onMouseInput 的 RELEASE 分支行为一致——toggle aim
+                handleShortPressRelease(player);
             }
         }
 
@@ -216,7 +206,6 @@ public final class LongPressTiltMode implements TiltMode {
         rightPressed = InputHelper.isPhysicalRightPressed();
         cancelTiltTimer();
         if (rightPressed) {
-            // 右键仍按着——视为"长按据枪"已生效，保持据枪
             rightLongPressTiltTriggered = true;
             if (TiltController.isHoldingGun(player)) {
                 TiltController.enterTilt(false);
@@ -226,12 +215,25 @@ public final class LongPressTiltMode implements TiltMode {
         }
     }
 
-    // ============================================================
-    // 内部逻辑
-    // ============================================================
+    /**
+     * 短按释放：切换瞄准开关。
+     *
+     * <p>由 {@code onMouseInput} 的 RELEASE 分支和 {@code onClientTick} 的
+     * 物理松开兜底分支共用，确保两种触发路径行为一致。
+     */
+    private void handleShortPressRelease(LocalPlayer player) {
+        boolean targetAim = !wasAimBeforePress;
+        if (targetAim) {
+            TiltController.restoreAim(player);
+        } else {
+            TiltController.cancelAim(player);
+        }
+        if (BTPConfig.showLongPressTiltMessages && targetAim) {
+            BTPTipsHelper.sendAimOnMessage(player);
+        }
+    }
 
     private void cancelTiltTimer() {
-        // 递增代际，让任何已进入主线程队列的旧 lambda 失效。
         tiltTimerGeneration++;
         ScheduledFuture<?> task = tiltTimerTask;
         if (task != null && !task.isDone()) {

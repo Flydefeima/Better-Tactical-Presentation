@@ -1,5 +1,6 @@
 package com.feima.btp.util;
 
+import com.feima.btp.client.hud.ZoomHintOverlay;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -12,13 +13,9 @@ import java.util.Set;
 
 /**
  * 统一管理 BTP 模组的聊天栏反馈信息。
- * - 普通操作提示（模式切换、据枪开关、倍率切换）：无前缀，显示在快捷栏上方
- * - 错误/警告信息（加载失败、反射失败、缺失动画）：带 §6[BTP] §r 前缀，显示在聊天栏
- *
- * <p><b>线程契约</b>：{@link #reportErrorOnce} 可能从网络线程 / SCHEDULER 线程调用。
- * 集合操作在 {@code synchronized(LOCK)} 内完成；{@code Player.displayClientMessage}
- * 必须通过 {@code Minecraft.execute} 派发到主线程——这是 Minecraft 客户端对
- * "修改世界状态" API 的基本要求。
+ * - Default/LongPress 模式的状态提示：原版 ActionBar
+ * - ZoomStage 模式及倍率切换：自定义 HUD
+ * - 错误/警告信息：带前缀显示在聊天栏
  */
 public final class BTPTipsHelper {
 
@@ -42,7 +39,7 @@ public final class BTPTipsHelper {
     private BTPTipsHelper() {}
 
     // ============================================================
-    // 普通消息（无前缀，快捷栏上方）
+    // Default / LongPress 模式的消息（原版 ActionBar）
     // ============================================================
 
     public static void sendModeSwitchMessage(Player player, boolean isTiltMode) {
@@ -61,13 +58,23 @@ public final class BTPTipsHelper {
         player.displayClientMessage(Component.translatable(MSG_AIM_ON), true);
     }
 
+    // ============================================================
+    // ZoomStage 模式 & 倍率切换的消息（自定义 HUD）
+    // ============================================================
+
+    /**
+     * 专门用于 ZOOM_STAGE 模式进入据枪档时的提示。
+     * 因为它属于倍率循环的一环，所以显示在自定义 HUD 中。
+     */
+    public static void sendZoomStageEnterMessage(Player player) {
+        if (player == null) return;
+        ZoomHintOverlay.show(Component.translatable(MSG_TILT_ON).getString());
+    }
+
     public static void sendZoomHintMessage(Player player, float zoomValue) {
         if (player == null) return;
         String text = formatZoomValue(zoomValue);
-        player.displayClientMessage(
-                Component.translatable(MSG_ZOOM_HINT, text),
-                true
-        );
+        ZoomHintOverlay.show(Component.translatable(MSG_ZOOM_HINT, text).getString());
     }
 
     private static String formatZoomValue(float zoom) {
@@ -78,16 +85,9 @@ public final class BTPTipsHelper {
     }
 
     // ============================================================
-    // 错误消息（带前缀，聊天栏）
+    // 错误消息（带前缀，聊天栏，保持不变）
     // ============================================================
 
-    /**
-     * 上报一条错误（每个 key 只显示一次）。可从任意线程调用。
-     *
-     * <p>如果当前有玩家（主线程），立即派发到主线程显示；否则放入
-     * pendingErrors 队列，由 {@link #sendPendingErrors(Player)} 在
-     * 玩家进入世界后补发。
-     */
     private static void reportErrorOnce(String messageKey) {
         if (messageKey == null || messageKey.isEmpty()) return;
 

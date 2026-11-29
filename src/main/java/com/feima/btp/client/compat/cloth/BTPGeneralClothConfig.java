@@ -26,6 +26,13 @@ public class BTPGeneralClothConfig {
                 .setMin(0.0).setMax(2.0).setDefaultValue(0.3).setTooltip(Component.translatable("config.btp.tiltSpreadMultiplier.desc"))
                 .setSaveConsumer(BTPConfig.TILT_SPREAD_MULTIPLIER::set).build());
 
+        general.addEntry(entryBuilder.startDoubleField(
+                        Component.translatable("config.btp.tiltRecoilMultiplier"),
+                        BTPConfig.TILT_RECOIL_MULTIPLIER.get())
+                .setMin(0.0).setMax(2.0).setDefaultValue(0.5)
+                .setTooltip(Component.translatable("config.btp.tiltRecoilMultiplier.desc"))
+                .setSaveConsumer(BTPConfig.TILT_RECOIL_MULTIPLIER::set).build());
+
         general.addEntry(entryBuilder.startBooleanToggle(Component.translatable("config.btp.compatTaczLabsCrosshair"), BTPConfig.COMPAT_TACZLABS_CROSSHAIR.get())
                 .setDefaultValue(true).setTooltip(Component.translatable("config.btp.compatTaczLabsCrosshair.desc"))
                 .setSaveConsumer(BTPConfig.COMPAT_TACZLABS_CROSSHAIR::set).build());
