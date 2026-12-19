@@ -23,18 +23,22 @@ import java.util.Optional;
 import static com.feima.btp.client.BTPEventHandler.HOLD_TILT_KEY;
 import static com.feima.btp.client.BTPEventHandler.TOGGLE_TILT_KEY;
 
-/**
- * V 键虚拟档位模式。
- * 
- * <p>此模式下的“战术据枪”提示属于倍率循环的一部分，因此使用自定义 HUD。
- */
 public final class ZoomStageTiltMode implements TiltMode {
 
     public static final ZoomStageTiltMode INSTANCE = new ZoomStageTiltMode();
 
     private boolean zoomStageSelected = false;
+    private boolean wasScreenOpen = false;
 
     private ZoomStageTiltMode() {}
+
+    public boolean isZoomStageSelected() {
+        return zoomStageSelected;
+    }
+
+    public void setZoomStageSelected(boolean zoomStageSelected) {
+        this.zoomStageSelected = zoomStageSelected;
+    }
 
     @Override
     public String id() {
@@ -43,15 +47,12 @@ public final class ZoomStageTiltMode implements TiltMode {
 
     @Override
     public void onKeyInput(Minecraft mc, LocalPlayer player, int keyCode, int action) {
-        // V 键由 ZoomKeyMixin 拦截
     }
 
     @Override
     public boolean onMouseInput(Minecraft mc, LocalPlayer player, int button, int action) {
         if (button != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return false;
-
         if (TiltController.isHoldActive()) return false;
-
         if (!zoomStageSelected) return false;
 
         if (action == GLFW.GLFW_PRESS) {
@@ -74,15 +75,26 @@ public final class ZoomStageTiltMode implements TiltMode {
         while (TOGGLE_TILT_KEY.consumeClick()) {}
         while (HOLD_TILT_KEY.consumeClick()) {}
 
-        if (TiltController.isHoldActive()) {
+        if (TiltController.isHoldActive()) return;
+
+        if (mc.screen != null) {
+            wasScreenOpen = true;
+            if (TiltController.isTilting()) {
+                TiltController.exitTilt();
+            }
             return;
         }
 
-        if (mc.screen != null) {
-            if (zoomStageSelected || TiltController.isTilting()) {
-                forceReset();
+        // 仅在 GUI 刚关闭的第一帧检测恢复
+        if (wasScreenOpen) {
+            wasScreenOpen = false;
+            if (InputHelper.isPhysicalRightPressed() && TiltController.isHoldingGun(player)) {
+                if (zoomStageSelected && !TiltController.isTilting()) {
+                    TiltController.enterTilt(false);
+                } else if (!zoomStageSelected) {
+                    TiltController.restoreAim(player);
+                }
             }
-            return;
         }
 
         if (zoomStageSelected && !TiltController.isHoldingGun(player)) {
@@ -100,8 +112,20 @@ public final class ZoomStageTiltMode implements TiltMode {
     }
 
     @Override
+    public void onGunChanged(Minecraft mc, LocalPlayer player, boolean rightButtonDown) {
+        if (rightButtonDown) {
+            if (zoomStageSelected && !TiltController.isTilting()) {
+                TiltController.enterTilt(false);
+            } else if (!zoomStageSelected) {
+                TiltController.restoreAim(player);
+            }
+        }
+    }
+
+    @Override
     public void reset() {
         zoomStageSelected = false;
+        wasScreenOpen = false;
     }
 
     @Override
@@ -124,12 +148,12 @@ public final class ZoomStageTiltMode implements TiltMode {
         if (player == null || player.isSpectator()) return false;
         if (mc.screen != null) return false;
         if (!TiltController.isHoldingGun(player)) return false;
+        if (!TiltController.canTiltOnGun(player.getMainHandItem())) return false;
 
         if (zoomStageSelected) {
             exitZoomStage(player);
             float firstZoom = getFirstZoom(player);
             if (firstZoom >= 0) {
-                // 退出据枪档，显示第一档倍率（HUD 提示）
                 BTPTipsHelper.sendZoomHintMessage(player, firstZoom);
             }
             return true;
@@ -138,7 +162,6 @@ public final class ZoomStageTiltMode implements TiltMode {
         if (!isAtLastZoomStage(player)) return false;
 
         enterZoomStage(player);
-        // 【核心修复】：这里调用专属的 HUD 提示方法，而不是原版 ActionBar 方法
         BTPTipsHelper.sendZoomStageEnterMessage(player);
         return true;
     }
@@ -186,9 +209,7 @@ public final class ZoomStageTiltMode implements TiltMode {
         Optional<ClientAttachmentIndex> idx = TimelessAPI.getClientAttachmentIndex(scopeId);
         if (idx.isEmpty()) return -1f;
         float[] zooms = idx.get().getZoom();
-        if (zooms == null || zooms.length <= 1) {
-            return -1f;
-        }
+        if (zooms == null || zooms.length <= 1) return -1f;
 
         int current = AttachmentItemDataAccessor.getZoomNumberFromTag(
                 iGun.getAttachmentTag(gun, AttachmentType.SCOPE));

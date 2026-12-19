@@ -41,6 +41,8 @@
 - **Third-Person Tilt Animation**: Optional third-person tilt animation with smooth fade-in/out (requires [PlayerAnimator](https://github.com/KosmX/minecraftPlayerAnimator)).
 - **[TaCZ:Labs](https://github.com/Txt-Text/TaCZ-Labs) Compatibility**: Crosshair automatically hides when tilting.
 - **Auto Exit on GUI Open**: Automatically exits tilt when any GUI (inventory, chat, etc.) is opened.
+- **`/btp uuid`**: Displays the short UUID and TaCZ Gun ID of the gun currently held in the main hand. Requires OP level 2.
+- **Per-Gun Tilt Memory**: Maintains independent tilt state memory for each gun instance, allowing each gun to remember its own tilt state when switching weapons without affecting other guns.
 - **Remote Player Sync**: Other players' tilt animations are visible in multiplayer.
 - **In-game config screen**: Compatible with [Cloth Config](https://github.com/shedaniel/cloth-config); shows a notice page if not installed.
 
@@ -60,6 +62,8 @@
 - **第三人称据枪动画**：可选的第三人称据枪动画，支持平滑淡入淡出（需要 [PlayerAnimator](https://github.com/KosmX/minecraftPlayerAnimator)）。
 - **[TaCZ:Labs](https://github.com/Txt-Text/TaCZ-Labs) 兼容**：据枪时自动隐藏准星。
 - **GUI 自动退出**：打开任何界面（背包、聊天等）时自动退出据枪。
+- **`/btp uuid`**：查看当前主手枪械的短 UUID 和 TaCZ Gun ID，需要 OP 2 级权限。
+- **独立枪械据枪记忆**：为每把枪械实例独立保存据枪状态记忆，切换枪械时能够分别记住各自的据枪状态，避免不同枪械之间的据枪状态相互影响。
 - **远程玩家同步**：多人游戏中可以看到其他玩家的据枪动画。
 - **游戏内配置界面**：对 [Cloth Config](https://github.com/shedaniel/cloth-config) 兼容；未安装时会显示提示页。
 
@@ -74,47 +78,6 @@
 Config file: `.minecraft/config/btp-client.toml` / `.minecraft/config/btp-hud.toml`
 
 配置文件位于 `.minecraft/config/btp-client.toml` / `.minecraft/config/btp-hud.toml`
-
-### General / 通用
-.minecraft/config/btp-client.toml
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `disableVanillaCrouchTilt` | boolean | `true` | Disable TACZ's default crouch-to-tilt behavior |
-| `forceTiltOnAllGuns` | boolean | `true` | Ignore the gun's can_slide flag and always tilt when using BTP tilt |
-| `breakSprint` | boolean | `true` | Force disable sprinting while tilting |
-| `tiltSpreadMultiplier` | float | `0.3` | Spread multiplier while tilting (0.0\~2.0); synced to the server for hit detection |
-| `compatTaczLabsCrosshair` | boolean | `true` | If enabled, TaCZ:Labs crosshair will auto-hide when tilting |
-| `resetToAimOnItemSwitch` | boolean | `true` | Reset to aim mode when switching items |
-| `tacticalCrosshair` | string | `"DOT_1"` | Crosshair type while tilting (leave empty to disable override) |
-| `enableThirdPersonTiltAnimation` | boolean | `true` | Enable third-person tilt animation (requires PlayerAnimator) |
-| `enableZoomWithoutAim` | boolean | `true` | Allow TaCZ zoom switching (V key) while not aiming |
-| `tiltTransitionTimeMs` | integer | `250` | Fade duration for tilt entry/exit (0 = instant, range 0\~1000) |
-| `tiltRecoilMultiplier` | float | `0.5` | Recoil multiplier while tilting (0.0\~2.0) |
-
-### Tilt Mode / 据枪模式
-.minecraft/config/btp-client.toml
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `tiltTriggerMode` | enum | `DEFAULT` | Trigger mode: `DEFAULT`, `LONG_PRESS`, `ZOOM_STAGE`, `NONE` |
-| `enableHoldTilt` | boolean | `true` | Hold HOLD_TILT_KEY to tilt; independent of tilt mode. Disable to turn off the key entirely |
-| `interruptOnToggle` | boolean | `false` | (DEFAULT) Instantly interrupt current action when toggling modes |
-| `showLongPressTiltMessages` | boolean | `true` | (LONG_PRESS) Show screen messages for right-click long press tilt |
-| `longPressThreshold` | integer | `200` | (LONG_PRESS) Long press detection time (range 50\~2000 ms) |
-
-### HUD / 界面提示
-.minecraft/config/btp-hud.toml
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `enableZoomHintHud` | boolean | `true` | Enable the zoom hint HUD overlay |
-| `xPosition` | float | `0.5` | Horizontal position ratio (0.0 = left, 1.0 = right) |
-| `yPosition` | float | `0.2` | Vertical position ratio (0.0 = top, 1.0 = bottom) |
-| `textScale` | float | `0.75` | Text scale ratio (1.0 = default Minecraft font size) |
-| `backgroundScale` | float | `1.0` | Background texture scale ratio (1.0 = default size) |
-| `backgroundAlpha` | float | `0.8` | Background opacity (0.0 = fully transparent, 1.0 = fully opaque) |
-| `durationTicks` | integer | `40` | How long the hint stays on screen, in ticks (20 ticks = 1 second; range 10\~200) |
 
 ---
 

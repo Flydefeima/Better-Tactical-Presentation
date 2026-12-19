@@ -41,6 +41,19 @@ public final class ZoomHintOverlay {
     private ZoomHintOverlay() {}
 
     public static void show(String msg) {
+        addMessage(msg, false);
+    }
+
+    /** 仅用于据枪档提示，便于切换到不支持据枪的枪械时单独清除。 */
+    public static void showTiltHint(String msg) {
+        addMessage(msg, true);
+    }
+
+    public static void clearTiltHints() {
+        activeMessages.removeIf(message -> message.tiltHint);
+    }
+
+    private static void addMessage(String msg, boolean tiltHint) {
         if (!BTPHudConfig.enableZoomHintHud) return;
 
         // 1. 加速旧提示：每次新消息进来，旧消息的生命周期加快，促使它们提前淡出
@@ -51,7 +64,7 @@ public final class ZoomHintOverlay {
         }
 
         // 2. 新提示插队
-        activeMessages.add(0, new HudMessage(msg));
+        activeMessages.add(0, new HudMessage(msg, tiltHint));
         while (activeMessages.size() > MAX_MESSAGES) {
             activeMessages.remove(activeMessages.size() - 1);
         }
@@ -192,8 +205,11 @@ public final class ZoomHintOverlay {
         float currentY = 0f;
         boolean initialized = false;
 
-        HudMessage(String text) {
+        final boolean tiltHint;
+
+        HudMessage(String text, boolean tiltHint) {
             this.text = text;
+            this.tiltHint = tiltHint;
         }
     }
 }

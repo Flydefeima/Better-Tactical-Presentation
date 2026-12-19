@@ -47,6 +47,12 @@ public final class BTPEventHandler {
             "key.categories.btp"
     );
 
+    public static final KeyMapping TOGGLE_GUN_TILT_DISABLE_KEY = new KeyMapping(
+            "key.btp.toggle_gun_tilt_disable",
+            GLFW.GLFW_KEY_UNKNOWN,
+            "key.categories.btp"
+    );
+
     public static final KeyMapping HOLD_TILT_KEY = new KeyMapping(
             "key.btp.hold_tilt",
             GLFW.GLFW_KEY_UNKNOWN,
@@ -59,6 +65,7 @@ public final class BTPEventHandler {
         public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
             event.register(TOGGLE_TILT_KEY);
             event.register(HOLD_TILT_KEY);
+            event.register(TOGGLE_GUN_TILT_DISABLE_KEY);
         }
     }
 

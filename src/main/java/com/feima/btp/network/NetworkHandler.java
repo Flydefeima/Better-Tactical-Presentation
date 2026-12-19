@@ -2,22 +2,11 @@ package com.feima.btp.network;
 
 import com.feima.btp.BTPMod;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
-/**
- * 双端通用的网络通道注册。
- *
- * <p>本类不引用任何 {@code net.minecraft.client.*} 类——服务端会加载本类。
- * 客户端专用的通道存在性检查请使用
- * {@code com.feima.btp.client.compat.ClientNetworkHelper#isServerPresent()}。
- *
- * <p><b>版本兼容策略</b>：{@code mods.toml} 声明了
- * {@code displayTest="IGNORE_ALL_VERSION"}——不同 BTP 版本可以连接。
- * 为了避免"mod 列表显示可连接但网络握手失败"，此处放宽版本校验到
- * 主版本号一致（{@code "1."} 前缀）。仅当协议格式发生不兼容变更时
- * 才应提高 {@code PROTOCOL_VERSION} 的主版本号。
- */
 public class NetworkHandler {
     private static final String PROTOCOL_VERSION = "1.0";
     private static final String PROTOCOL_MAJOR_PREFIX = "1.";
@@ -43,5 +32,20 @@ public class NetworkHandler {
                 ServerboundTiltPacket::encode, ServerboundTiltPacket::decode, ServerboundTiltPacket::handle);
         CHANNEL.registerMessage(id++, ClientboundTiltPacket.class,
                 ClientboundTiltPacket::encode, ClientboundTiltPacket::decode, ClientboundTiltPacket::handle);
+        CHANNEL.registerMessage(id++, ServerboundGunTiltDisabledPacket.class,
+                ServerboundGunTiltDisabledPacket::encode, ServerboundGunTiltDisabledPacket::decode,
+                ServerboundGunTiltDisabledPacket::handle);
+        CHANNEL.registerMessage(id++, ClientboundGunTiltDisabledSnapshotPacket.class,
+                ClientboundGunTiltDisabledSnapshotPacket::encode,
+                ClientboundGunTiltDisabledSnapshotPacket::decode,
+                ClientboundGunTiltDisabledSnapshotPacket::handle);
+    }
+
+    /** 把某玩家的禁用据枪快照广播给追踪他的所有客户端 + 他本人。 */
+    public static void broadcastGunTiltDisabledSnapshot(ServerPlayer player) {
+        ClientboundGunTiltDisabledSnapshotPacket snapshot =
+                ClientboundGunTiltDisabledSnapshotPacket.of(player.getUUID());
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> player), snapshot);
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), snapshot);
     }
 }

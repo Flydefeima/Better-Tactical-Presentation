@@ -7,8 +7,8 @@ import com.feima.btp.client.tilt.TiltController;
 import com.feima.btp.config.BTPConfig;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.entity.IGunOperator;
+import com.tacz.guns.api.event.common.GunFireEvent;
 import com.tacz.guns.api.event.common.GunReloadEvent;
-import com.tacz.guns.api.event.common.GunShootEvent;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.input.AimKey;
 import com.tacz.guns.compat.playeranimator.PlayerAnimatorCompat;
@@ -39,25 +39,15 @@ public class BTPAnimator {
     private static final ResourceLocation BTP_LAYER = BTPMod.BTP_LOOP_LAYER;
 
     private static final long FIRE_ANIMATION_DURATION_MS = 350;
-    private static final long FIRE_EARLY_CUT_MS = 50;
+    private static final long FIRE_LOOP_RESUME_LEAD_MS = 50;
 
     private static final TiltAnimState STATE = new TiltAnimState();
-
-    /**
-     * 远程玩家当前播放的枪种类缓存。
-     *
-     * <p>远程玩家的 loop 动画是循环的（永远 active），无法通过 {@code isActive()}
-     * 判断"是否需要切枪刷新"。用 kind 缓存做增量对比，切枪后才重新加载。
-     * 在 {@link #resetState()}、玩家登出、以及客户端 {@code EntityLeaveLevelEvent}
-     * 里清空对应 UUID。
-     */
     private static final Map<UUID, TiltAnimNames.GunKind> REMOTE_KINDS = new HashMap<>();
 
     private enum GunKindState { NONE, PISTOL, RIFLE }
 
     private static GunKindState lastGunKindState = GunKindState.NONE;
     private static boolean lastFrameProne = false;
-    /** fire 动画开始时间，{@link System#nanoTime()} 单调时钟。 */
     private static long fireStartNs = 0L;
 
     public static boolean isTiltAnimationActive() {
@@ -73,24 +63,13 @@ public class BTPAnimator {
                 BTP_LAYER,
                 BTP_LAYER_PRIORITY,
                 player -> {
-                    // 使用 BTPAnimationLayer 而非裸 ModifierLayer：
-                    // 1) FirstPersonMode.DISABLED 与 TaCZ 对齐
-                    // 2) MAX_FADES 防止未来新增调用点累积 fade 栈
-                    BTPAnimationLayer layer =
-                            new BTPAnimationLayer(null, TiltAdjust.getModifier(player));
+                    BTPAnimationLayer layer = new BTPAnimationLayer(null, TiltAdjust.getModifier(player));
                     layer.setAnimation(IdentityAnimation.INSTANCE);
                     return layer;
                 }
         );
     }
 
-    /**
-     * 清理远程玩家的动画 kind 缓存。
-     *
-     * <p>由客户端 {@code EntityLeaveLevelEvent} 调用——远程玩家离线 / 离开
-     * 视野时释放其条目。{@link TiltStateStorage#clearPlayer} 由同一事件配套
-     * 调用，两者共同避免长时间在线客户端的内存累积。
-     */
     public static void clearRemoteKind(UUID playerId) {
         if (playerId != null) {
             REMOTE_KINDS.remove(playerId);
@@ -98,13 +77,11 @@ public class BTPAnimator {
     }
 
     public static void resetState() {
-        // 用 resetAll() 完整清理，包含 proneTransitionFrames——登出后应完全归零
         STATE.resetAll();
         lastFrameProne = false;
         lastGunKindState = GunKindState.NONE;
         fireStartNs = 0L;
         TiltAdjust.setApplying(false);
-        TiltAdjust.setUseComplexCorrection(false);
         REMOTE_KINDS.clear();
     }
 
@@ -114,8 +91,6 @@ public class BTPAnimator {
         if (!BTPMod.isPlayerAnimatorLoaded) return;
 
         Minecraft mc = Minecraft.getInstance();
-        // 暂停时（单人 Esc 菜单）时钟推进但 tickDelta 不前进，
-        // 继续 tick 会让 fade / fire 生命周期与渲染时间轴错位
         if (mc.isPaused()) return;
 
         LocalPlayer local = mc.player;
@@ -139,6 +114,12 @@ public class BTPAnimator {
         if (layer == null) return;
 
         if (!PlayerAnimatorCompat.canPlayAnimation(player)) {
+            hardClear(layer);
+            return;
+        }
+
+        if (IGun.mainHandHoldGun(player)
+                && !TiltController.canTiltOnGun(player.getMainHandItem())) {
             hardClear(layer);
             return;
         }
@@ -183,7 +164,6 @@ public class BTPAnimator {
             } else if (isGun || wasGun) {
                 if (TiltController.isTilting() || shouldPlayCrouchTilt(player)) {
                     hardClear(layer);
-                    BTPLog.LOGGER.debug("Gun state changed, BTP animation layer cleared.");
                     return;
                 }
             }
@@ -199,7 +179,6 @@ public class BTPAnimator {
             boolean isAiming = operator.isAim() || AimKey.AIM_KEY.isDown();
             if (isAiming) {
                 TiltAdjust.setApplying(false);
-                TiltAdjust.setUseComplexCorrection(false);
                 layer.setAnimation(IdentityAnimation.INSTANCE);
                 STATE.reset();
             } else {
@@ -221,13 +200,11 @@ public class BTPAnimator {
         if (loopPlayer == null) return;
 
         TiltAdjust.setApplying(true);
-        TiltAdjust.setUseComplexCorrection(true);
 
         AbstractFadeModifier fade = AbstractFadeModifier.standardFadeIn(
                 TiltLayerController.fadeTicks(), Ease.INOUTSINE);
         layer.replaceAnimationWithFade(fade, loopPlayer);
         STATE.markTilting();
-        BTPLog.LOGGER.debug("Gun kind changed, faded to new tilt animation: {}", kind.fileId());
     }
 
     private static GunKindState getGunKindState(ItemStack stack) {
@@ -251,9 +228,17 @@ public class BTPAnimator {
             return;
         }
 
-        boolean shouldTilt = TiltStateManager.isTilting(player);
         IAnimation current = layer.getAnimation();
+        if (IGun.mainHandHoldGun(player)
+                && !TiltController.canTiltOnGun(player.getMainHandItem())) {
+            REMOTE_KINDS.remove(player.getUUID());
+            if (current != null && current != IdentityAnimation.INSTANCE) {
+                layer.setAnimation(IdentityAnimation.INSTANCE);
+            }
+            return;
+        }
 
+        boolean shouldTilt = TiltStateManager.isTilting(player);
         if (shouldTilt) {
             TiltAnimNames.GunKind want = TiltAnimNames.forGun(player.getMainHandItem());
             TiltAnimNames.GunKind have = REMOTE_KINDS.get(player.getUUID());
@@ -282,8 +267,9 @@ public class BTPAnimator {
         }
     }
 
+    // 修复 #12：改用 GunFireEvent 使其与 TaCZ 的开火音效同步
     @SubscribeEvent
-    public static void onGunShoot(GunShootEvent event) {
+    public static void onGunFire(GunFireEvent event) {
         if (event.getLogicalSide().isServer()) return;
         if (!BTPMod.isPlayerAnimatorLoaded) return;
 
@@ -318,7 +304,6 @@ public class BTPAnimator {
 
     private static void hardClear(ModifierLayer<IAnimation> layer) {
         TiltAdjust.setApplying(false);
-        TiltAdjust.setUseComplexCorrection(false);
         layer.setAnimation(IdentityAnimation.INSTANCE);
         STATE.reset();
         fireStartNs = 0L;
@@ -334,28 +319,16 @@ public class BTPAnimator {
         if (firePlayer == null) return;
 
         TiltAdjust.setApplying(true);
-        TiltAdjust.setUseComplexCorrection(true);
         layer.setAnimation(firePlayer);
         STATE.markFiring();
         fireStartNs = System.nanoTime();
     }
 
-    /**
-     * 从 FIRE 切回 TILTING。
-     *
-     * <p><b>契约</b>：{@code markTilting()} 必须在 loop player 成功设置之后才执行。
-     * 如果 loop 资源缺失 / reload 中途（{@code AnimationRegistry.player} 返回 null），
-     * 层里仍持有失效的 fire 动画，而 STATE 已切到 TILTING——下一 tick
-     * {@code enter/exitOrIdle} 会因 {@code state.isTilting()} 跳过重新加载，
-     * 同时 {@code LoopUpperMixin} 因 {@code isFireAnimationActive()} 变 false 而
-     * 不再 cancel TaCZ 的 loop，出现视觉错乱且无法自愈。此时必须 {@link #hardClear}，
-     * 让下一 tick 从完整流程重新走。
-     */
     private static void tickFireLifecycle(LocalPlayer player, ModifierLayer<IAnimation> layer) {
         if (!STATE.isFiring()) return;
 
         long elapsedMs = (System.nanoTime() - fireStartNs) / 1_000_000L;
-        if (elapsedMs < FIRE_ANIMATION_DURATION_MS - FIRE_EARLY_CUT_MS) return;
+        if (elapsedMs < FIRE_ANIMATION_DURATION_MS - FIRE_LOOP_RESUME_LEAD_MS) return;
 
         TiltAnimNames.GunKind kind = TiltAnimNames.forGun(player.getMainHandItem());
         KeyframeAnimationPlayer loopPlayer = AnimationRegistry.player(kind.fileId(), kind.loop());
@@ -370,7 +343,8 @@ public class BTPAnimator {
     private static boolean shouldPlayCrouchTilt(LocalPlayer player) {
         return !BTPConfig.disableVanillaCrouchTilt
                 && player.isCrouching()
-                && IGun.mainHandHoldGun(player);
+                && IGun.mainHandHoldGun(player)
+                && TiltController.canTiltOnGun(player.getMainHandItem());
     }
 
     private static boolean isProne(LocalPlayer player) {

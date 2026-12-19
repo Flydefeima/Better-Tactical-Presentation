@@ -1,24 +1,23 @@
 {
   "key.btp.toggle_tilt": "조준/전술적 자세 전환",
   "key.btp.hold_tilt": "길게 눌러 전술적 자세",
+  "key.btp.toggle_gun_tilt_disable": "들고 있는 총기의 전술적 자세 전환",
   "key.categories.btp": "Better Tactical Presentation",
-
   "message.btp.mode.aim": "전술적 자세 꺼짐",
   "message.btp.mode.tilt": "전술적 자세 켜짐",
   "message.btp.aim_on": "조준 모드",
   "message.btp.tilt_on": "전술적 자세",
+  "message.btp.gun_tilt_disabled": "들고 있는 총기: 전술적 자세 비활성화됨",
+  "message.btp.gun_tilt_enabled": "들고 있는 총기: 전술적 자세 활성화됨",
   "message.btp.zoom_hint": "조준경 배율  %s배",
   "message.btp.taczlabs_reflection_failed": "§cTaCZ:Labs 호환성 실패! Better Tactical Presentation 또는 TaCZ:Labs를 업데이트하세요.",
   "message.btp.missing_tilt_animation": "§eBetter Tactical Presentation: 전술적 자세 애니메이션을 찾을 수 없습니다. 리소스 팩을 확인하세요.",
   "message.btp.independent_anim_load_failed": "§c독립 전술적 자세 애니메이션 로드 실패. PlayerAnimator가 호환되지 않을 수 있습니다.",
   "message.btp.tacz_version_mismatch": "BTP는 TaCZ 1.2.0용으로 빌드되었습니다. 현재 TaCZ 버전은 호환되지 않을 수 있습니다. V 키 관련 기능(조준하지 않고 배율 전환, ZOOM_STAGE 모드)이 작동하지 않을 수 있습니다.",
-
   "config.btp.title": "Better Tactical Presentation",
   "config.btp.category.general": "일반",
   "config.btp.category.tilt_mode": "전술적 자세 모드",
   "config.btp.category.hud": "HUD 설정",
-  "config.btp.category.tiltAdjust": "상체 자세 보정",
-
   "config.btp.disableVanillaCrouchTilt": "기본 웅크리기 자세 비활성화",
   "config.btp.disableVanillaCrouchTilt.desc": "TaCZ 기본 웅크리기 자세를 비활성화합니다.",
   "config.btp.forceTiltOnAllGuns": "모든 총기 강제 전술적 자세",
@@ -31,8 +30,8 @@
   "config.btp.tiltRecoilMultiplier.desc": "자세 중 반동 배율 (0.0~2.0). 클라이언트 측 시각 효과에만 적용.",
   "config.btp.compatTaczLabsCrosshair": "TaCZ:Labs 조준선 호환",
   "config.btp.compatTaczLabsCrosshair.desc": "자세 시 TaCZ:Labs 조준선을 자동으로 숨깁니다.",
-  "config.btp.resetToAimOnItemSwitch": "아이템 전환 시 조준 모드로 초기화",
-  "config.btp.resetToAimOnItemSwitch.desc": "주 손 아이템 전환 시 조준 모드로 초기화합니다.",
+  "config.btp.rememberTiltStatePerGun": "총기별 전술적 자세 기억",
+  "config.btp.rememberTiltStatePerGun.desc": "활성화하면 각 총기가 개별적으로 전술적 자세/조준 상태를 기억합니다.",
   "config.btp.tacticalCrosshair": "전술적 자세 시 조준선 유형",
   "config.btp.tacticalCrosshair.desc": "자세 시 조준선 유형 (예: DOT_1). 비워두면 비활성화.",
   "config.btp.enableThirdPersonTiltAnimation": "3인칭 전술적 자세 애니메이션 활성화",
@@ -41,20 +40,6 @@
   "config.btp.enableZoomWithoutAim.desc": "조준하지 않은 상태에서도 V 키로 줌을 전환할 수 있게 합니다.",
   "config.btp.tiltTransitionTimeMs": "자세 전환 시간 (밀리초)",
   "config.btp.tiltTransitionTimeMs.desc": "자세 페이드 인/아웃 시간 (밀리초).",
-
-  "config.btp.tiltLeftArmUpPitchMultiplier": "왼쪽 팔 위쪽 피치 배율",
-  "config.btp.tiltLeftArmUpPitchMultiplier.desc": "위쪽을 볼 때 왼쪽 팔 ROTATION 배율입니다. 값이 클수록 위를 볼 때 왼쪽 팔 동작이 커집니다. (기본값 1.5)",
-  "config.btp.tiltLeftArmDownPitchMultiplier": "왼쪽 팔 아래쪽 피치 배율",
-  "config.btp.tiltLeftArmDownPitchMultiplier.desc": "아래쪽을 볼 때 왼쪽 팔 ROTATION 배율입니다. 1.0은 배율 적용 없음. (기본값 1.0)",
-  "config.btp.tiltLeftArmUpPositionMultiplier": "왼쪽 팔 위쪽 포지션 배율",
-  "config.btp.tiltLeftArmUpPositionMultiplier.desc": "위쪽을 볼 때 왼쪽 팔 POSITION 회전량 배율입니다. 왼쪽 팔 이동량을 약간 늘립니다. (기본값 1.2)",
-  "config.btp.tiltBoostFalloffDeg": "배율 감쇠 구간 (도)",
-  "config.btp.tiltBoostFalloffDeg.desc": "합성 각도가 상한을 초과한 후 배율이 1.0으로 부드럽게 되돌아오는 전환 각도 구간. (기본값 10)",
-  "config.btp.tiltMaxUpDeg": "위쪽 각도 상한 (도)",
-  "config.btp.tiltMaxUpDeg.desc": "왼쪽 팔 위쪽 합성 각도의 상한(도). xRot < 0은 위쪽을 보는 것. (기본값 50)",
-  "config.btp.tiltMaxDownDeg": "아래쪽 각도 상한 (도)",
-  "config.btp.tiltMaxDownDeg.desc": "왼쪽 팔 아래쪽 합성 각도의 상한(도). xRot > 0은 아래를 보는 것. (기본값 30)",
-
   "config.btp.tiltTriggerMode": "전술적 자세 발동 모드",
   "config.btp.tiltTriggerMode.desc": "전술적 자세 발동 모드를 선택합니다.",
   "config.btp.tiltTriggerMode.DEFAULT": "기본 (B 키 전환)",
@@ -69,7 +54,6 @@
   "config.btp.showLongPressTiltMessages.desc": "(길게 누르기) 조준/자세 전환 메시지를 표시합니다.",
   "config.btp.longPressThreshold": "길게 누르기 판정 시간 (밀리초)",
   "config.btp.longPressThreshold.desc": "(길게 누르기) 우클릭 길게 누르기 판정 시간 (밀리초).",
-
   "config.btp.hud.enableZoomHint": "줌 힌트 HUD 활성화",
   "config.btp.hud.enableZoomHint.desc": "화면에 줌 전환 힌트 배경을 표시할지 여부입니다.",
   "config.btp.hud.xPosition": "수평 위치 비율",
@@ -84,7 +68,11 @@
   "config.btp.hud.bgAlpha.desc": "배경 이미지의 불투명도 (0.0 = 완전 투명, 1.0 = 완전 불투명).",
   "config.btp.hud.duration": "표시 시간 (틱)",
   "config.btp.hud.duration.desc": "HUD가 화면에 유지되는 시간, 틱 단위 (20틱 = 1초).",
-
+  "config.btp.category.combat": "전투 수치",
+  "config.btp.category.state": "상태 관리",
+  "config.btp.category.visual": "비주얼 및 애니메이션",
   "config.btp.missing_cloth_config.title": "Cloth Config 필요",
-  "config.btp.missing_cloth_config.message": "게임 내에서 BTP 설정을 변경하려면 Cloth Config를 설치해야 합니다."
+  "config.btp.missing_cloth_config.message": "게임 내에서 BTP 설정을 변경하려면 Cloth Config를 설치해야 합니다.",
+  "config.btp.toggleGunTiltDisableKind": "전환 키로 총기 종류 전체 비활성화",
+  "config.btp.toggleGunTiltDisableKind.desc": "활성화하면 전환 키가 총기 종류 전체(GunID)를 비활성화합니다. 비활성화하면 현재 총기 인스턴스(UUID)만 비활성화합니다."
 }

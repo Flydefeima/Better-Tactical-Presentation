@@ -12,9 +12,6 @@ import net.minecraftforge.fml.ModLoadingContext;
 
 import javax.annotation.Nullable;
 
-/**
- * 配置界面主入口，结构对齐 TaCZ 的 {@code MenuIntegration}。
- */
 public class BTPMenuIntegration {
 
     public static ConfigBuilder getConfigBuilder() {

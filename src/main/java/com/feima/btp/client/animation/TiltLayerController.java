@@ -40,7 +40,6 @@ public final class TiltLayerController {
         if (loopPlayer == null) return;
 
         TiltAdjust.setApplying(true);
-        TiltAdjust.setUseComplexCorrection(true);
         TiltAdjust.startFadeIn(BTPConfig.tiltTransitionTimeMs);
 
         AbstractFadeModifier fade = AbstractFadeModifier.standardFadeIn(fadeTicks(), Ease.INOUTSINE);
@@ -64,7 +63,6 @@ public final class TiltLayerController {
         if (state.isExiting()) {
             if (state.exitElapsed(BTPConfig.tiltTransitionTimeMs)) {
                 TiltAdjust.setApplying(false);
-                TiltAdjust.setUseComplexCorrection(false);
                 layer.setAnimation(IdentityAnimation.INSTANCE);
                 state.reset();
             }
@@ -73,14 +71,12 @@ public final class TiltLayerController {
 
         if (layer.getAnimation() != IdentityAnimation.INSTANCE) {
             TiltAdjust.setApplying(false);
-            TiltAdjust.setUseComplexCorrection(false);
             layer.setAnimation(IdentityAnimation.INSTANCE);
         }
     }
 
     public static void clearLoop(ModifierLayer<IAnimation> layer) {
         TiltAdjust.setApplying(false);
-        TiltAdjust.setUseComplexCorrection(false);
         layer.setAnimation(IdentityAnimation.INSTANCE);
     }
 

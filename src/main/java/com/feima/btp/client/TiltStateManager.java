@@ -24,6 +24,8 @@ public final class TiltStateManager {
     public static boolean isTilting(Player player) {
         if (player == null) return false;
 
+        if (!TiltController.canTiltOnGun(player.getMainHandItem())) return false;
+
         boolean activeTilt;
         if (player == Minecraft.getInstance().player) {
             activeTilt = TiltController.isTilting();
@@ -33,7 +35,9 @@ public final class TiltStateManager {
 
         boolean crouchTilt = false;
         if (!BTPConfig.disableVanillaCrouchTilt) {
-            crouchTilt = player.isCrouching() && IGun.mainHandHoldGun(player);
+            crouchTilt = player.isCrouching()
+                    && IGun.mainHandHoldGun(player)
+                    && !TiltController.isGunTiltDisabled(player, player.getMainHandItem());
         }
 
         return activeTilt || crouchTilt;

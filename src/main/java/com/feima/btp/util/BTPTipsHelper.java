@@ -1,9 +1,12 @@
 package com.feima.btp.util;
 
 import com.feima.btp.client.hud.ZoomHintOverlay;
+import com.feima.btp.client.tilt.TiltController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -12,11 +15,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * 统一管理 BTP 模组的聊天栏反馈信息。
- * - Default/LongPress 模式的状态提示：原版 ActionBar
- * - ZoomStage 模式及倍率切换：自定义 HUD
- * - 错误/警告信息：带前缀显示在聊天栏
+ * 修复 #14：加上 @OnlyIn(Dist.CLIENT) 防止被服务端意外加载。
  */
+@OnlyIn(Dist.CLIENT)
 public final class BTPTipsHelper {
 
     public static final String MSG_MODE_AIM = "message.btp.mode.aim";
@@ -38,18 +39,14 @@ public final class BTPTipsHelper {
 
     private BTPTipsHelper() {}
 
-    // ============================================================
-    // Default / LongPress 模式的消息（原版 ActionBar）
-    // ============================================================
-
     public static void sendModeSwitchMessage(Player player, boolean isTiltMode) {
-        if (player == null) return;
+        if (player == null || !TiltController.canTiltOnGun(player.getMainHandItem())) return;
         String key = isTiltMode ? MSG_MODE_TILT : MSG_MODE_AIM;
         player.displayClientMessage(Component.translatable(key), true);
     }
 
     public static void sendTiltOnMessage(Player player) {
-        if (player == null) return;
+        if (player == null || !TiltController.canTiltOnGun(player.getMainHandItem())) return;
         player.displayClientMessage(Component.translatable(MSG_TILT_ON), true);
     }
 
@@ -58,17 +55,9 @@ public final class BTPTipsHelper {
         player.displayClientMessage(Component.translatable(MSG_AIM_ON), true);
     }
 
-    // ============================================================
-    // ZoomStage 模式 & 倍率切换的消息（自定义 HUD）
-    // ============================================================
-
-    /**
-     * 专门用于 ZOOM_STAGE 模式进入据枪档时的提示。
-     * 因为它属于倍率循环的一环，所以显示在自定义 HUD 中。
-     */
     public static void sendZoomStageEnterMessage(Player player) {
-        if (player == null) return;
-        ZoomHintOverlay.show(Component.translatable(MSG_TILT_ON).getString());
+        if (player == null || !TiltController.canTiltOnGun(player.getMainHandItem())) return;
+        ZoomHintOverlay.showTiltHint(Component.translatable(MSG_TILT_ON).getString());
     }
 
     public static void sendZoomHintMessage(Player player, float zoomValue) {
@@ -83,10 +72,6 @@ public final class BTPTipsHelper {
         }
         return String.format(Locale.US, "%.1f", zoom);
     }
-
-    // ============================================================
-    // 错误消息（带前缀，聊天栏，保持不变）
-    // ============================================================
 
     private static void reportErrorOnce(String messageKey) {
         if (messageKey == null || messageKey.isEmpty()) return;

@@ -1,24 +1,23 @@
 {
   "key.btp.toggle_tilt": "エイム/タクティカルリーン切り替え",
   "key.btp.hold_tilt": "長押しでタクティカルリーン",
+  "key.btp.toggle_gun_tilt_disable": "手持ちの銃のタクティカルリーンを切り替え",
   "key.categories.btp": "Better Tactical Presentation",
-
   "message.btp.mode.aim": "タクティカルリーン オフ",
   "message.btp.mode.tilt": "タクティカルリーン オン",
   "message.btp.aim_on": "エイムモード",
   "message.btp.tilt_on": "タクティカルリーン",
+  "message.btp.gun_tilt_disabled": "手持ちの銃：タクティカルリーン無効",
+  "message.btp.gun_tilt_enabled": "手持ちの銃：タクティカルリーン有効",
   "message.btp.zoom_hint": "サイト倍率  %s倍",
   "message.btp.taczlabs_reflection_failed": "§cTaCZ:Labs との互換性に失敗しました！Better Tactical Presentation または TaCZ:Labs を更新してください。",
   "message.btp.missing_tilt_animation": "§eBetter Tactical Presentation: リーンアニメーションが見つかりません。リソースパックを確認してください。",
   "message.btp.independent_anim_load_failed": "§c独立リーンアニメーションの読み込みに失敗しました。PlayerAnimator が互換性がない可能性があります。",
   "message.btp.tacz_version_mismatch": "BTP は TaCZ 1.2.0 向けにビルドされています。現在の TaCZ バージョンは互換性がない可能性があります。V キー関連の機能（非エイム時のズーム切り替え、ZOOM_STAGE モード）が動作しない場合があります。",
-
   "config.btp.title": "Better Tactical Presentation",
   "config.btp.category.general": "一般",
   "config.btp.category.tilt_mode": "タクティカルリーンモード",
   "config.btp.category.hud": "HUD設定",
-  "config.btp.category.tiltAdjust": "上半身姿勢補正",
-
   "config.btp.disableVanillaCrouchTilt": "バニラしゃがみリーンを無効化",
   "config.btp.disableVanillaCrouchTilt.desc": "TaCZ バニラしゃがみリーンを無効化します。",
   "config.btp.forceTiltOnAllGuns": "すべての銃でリーンを強制",
@@ -31,8 +30,8 @@
   "config.btp.tiltRecoilMultiplier.desc": "リーン時の反動の倍率（0.0~2.0）。クライアント側の視覚効果のみ。",
   "config.btp.compatTaczLabsCrosshair": "TaCZ:Labs クロスヘア互換",
   "config.btp.compatTaczLabsCrosshair.desc": "リーン時に TaCZ:Labs のクロスヘアを自動で非表示にします。",
-  "config.btp.resetToAimOnItemSwitch": "アイテム切り替え時にエイムモードにリセット",
-  "config.btp.resetToAimOnItemSwitch.desc": "メインハンド切り替え時にエイムモードにリセットします。",
+  "config.btp.rememberTiltStatePerGun": "銃ごとにリーン状態を記憶",
+  "config.btp.rememberTiltStatePerGun.desc": "有効にすると、各銃が個別にリーン/エイム状態を記憶します。",
   "config.btp.tacticalCrosshair": "タクティカルリーン時クロスヘアタイプ",
   "config.btp.tacticalCrosshair.desc": "リーン時のクロスヘアタイプ（例: DOT_1）。空欄で無効。",
   "config.btp.enableThirdPersonTiltAnimation": "三人称リーンアニメーションを有効化",
@@ -41,20 +40,6 @@
   "config.btp.enableZoomWithoutAim.desc": "エイムしていない状態でも V キーでズームを切り替えられるようにします。",
   "config.btp.tiltTransitionTimeMs": "リーン移行時間（ミリ秒）",
   "config.btp.tiltTransitionTimeMs.desc": "リーンのフェードイン/アウト時間（ミリ秒）。",
-
-  "config.btp.tiltLeftArmUpPitchMultiplier": "左手アーム仰角倍率",
-  "config.btp.tiltLeftArmUpPitchMultiplier.desc": "上を向いている時の左腕 ROTATION の拡大係数。大きいほど上を向く時の左腕の動きが大きくなります。（デフォルト 1.5）",
-  "config.btp.tiltLeftArmDownPitchMultiplier": "左手アーム俯角倍率",
-  "config.btp.tiltLeftArmDownPitchMultiplier.desc": "下を向いている時の左腕 ROTATION の拡大係数。1.0 では拡大しません。（デフォルト 1.0）",
-  "config.btp.tiltLeftArmUpPositionMultiplier": "左手アーム位置倍率",
-  "config.btp.tiltLeftArmUpPositionMultiplier.desc": "上を向いている時の左腕 POSITION 回転量の拡大係数。左腕の移動量をわずかに増やします。（デフォルト 1.2）",
-  "config.btp.tiltBoostFalloffDeg": "拡大フォールオフ（度）",
-  "config.btp.tiltBoostFalloffDeg.desc": "合成角度が上限を超えた後、拡大係数が 1.0 まで滑らかに戻る遷移角度域。（デフォルト 10）",
-  "config.btp.tiltMaxUpDeg": "上向き角度の上限（度）",
-  "config.btp.tiltMaxUpDeg.desc": "左腕の上向き合成角度の上限（度）。xRot < 0 は上を向く。（デフォルト 50）",
-  "config.btp.tiltMaxDownDeg": "下向き角度の上限（度）",
-  "config.btp.tiltMaxDownDeg.desc": "左腕の下向き合成角度の上限（度）。xRot > 0 は下を向く。（デフォルト 30）",
-
   "config.btp.tiltTriggerMode": "リーン発動モード",
   "config.btp.tiltTriggerMode.desc": "リーンの発動モードを選択します。",
   "config.btp.tiltTriggerMode.DEFAULT": "デフォルト（Bキー切り替え）",
@@ -69,7 +54,6 @@
   "config.btp.showLongPressTiltMessages.desc": "（長押し）エイム/リーンの切り替えメッセージを表示します。",
   "config.btp.longPressThreshold": "長押し判定時間（ミリ秒）",
   "config.btp.longPressThreshold.desc": "（長押し）右クリック長押しの判定時間（ミリ秒）。",
-
   "config.btp.hud.enableZoomHint": "ズームヒントHUDを有効化",
   "config.btp.hud.enableZoomHint.desc": "画面にズーム切り替えのヒント背景を表示します。",
   "config.btp.hud.xPosition": "水平位置の比率",
@@ -84,7 +68,11 @@
   "config.btp.hud.bgAlpha.desc": "背景画像の不透明度（0.0＝完全透明、1.0＝完全不透明）。",
   "config.btp.hud.duration": "表示時間 (ティック)",
   "config.btp.hud.duration.desc": "HUDが画面に表示される時間（ティック単位、20ティック＝1秒）。",
-
+  "config.btp.category.combat": "戦闘パラメータ",
+  "config.btp.category.state": "状態管理",
+  "config.btp.category.visual": "ビジュアルとアニメーション",
   "config.btp.missing_cloth_config.title": "Cloth Config が必要です",
-  "config.btp.missing_cloth_config.message": "ゲーム内で BTP の設定を変更するには Cloth Config のインストールが必要です。"
+  "config.btp.missing_cloth_config.message": "ゲーム内で BTP の設定を変更するには Cloth Config のインストールが必要です。",
+  "config.btp.toggleGunTiltDisableKind": "切り替えキーで銃種全体を無効化",
+  "config.btp.toggleGunTiltDisableKind.desc": "有効にすると、切り替えキーは銃の種類全体（GunID）を無効化します。無効の場合は現在の銃インスタンス（UUID）のみを無効化します。"
 }

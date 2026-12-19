@@ -1,24 +1,23 @@
 {
   "key.btp.toggle_tilt": "切换瞄准/倾斜模式",
   "key.btp.hold_tilt": "按住据枪",
+  "key.btp.toggle_gun_tilt_disable": "切换当前枪械的据枪禁用状态",
   "key.categories.btp": "更好的战术据枪",
-
   "message.btp.mode.aim": "战术据枪 关",
   "message.btp.mode.tilt": "战术据枪 开",
   "message.btp.aim_on": "开镜模式",
   "message.btp.tilt_on": "战术据枪",
+  "message.btp.gun_tilt_disabled": "当前枪械：已禁用战术据枪",
+  "message.btp.gun_tilt_enabled": "当前枪械：已启用战术据枪",
   "message.btp.zoom_hint": "瞄具倍率  %s倍",
   "message.btp.taczlabs_reflection_failed": "§cTaCZ:Labs 兼容失败！请更新更好的战术据枪或 TaCZ:Labs。",
   "message.btp.missing_tilt_animation": "§e更好的战术据枪：未找到据枪动画，请检查资源包。",
   "message.btp.independent_anim_load_failed": "§c独立据枪动画加载失败，PlayerAnimator可能不兼容。",
   "message.btp.tacz_version_mismatch": "BTP 针对 TaCZ 1.2.0 构建，当前 TaCZ 版本可能不兼容。V 键相关功能（不开镜切倍率、ZOOM_STAGE 模式）可能失效。",
-
   "config.btp.title": "更好的战术据枪",
   "config.btp.category.general": "通用",
   "config.btp.category.tilt_mode": "据枪模式",
   "config.btp.category.hud": "HUD 设置",
-  "config.btp.category.tiltAdjust": "上半身姿态修正",
-
   "config.btp.disableVanillaCrouchTilt": "禁用原版蹲下据枪",
   "config.btp.disableVanillaCrouchTilt.desc": "禁用 TaCZ 原版蹲下据枪。",
   "config.btp.forceTiltOnAllGuns": "强制所有枪械据枪",
@@ -31,8 +30,6 @@
   "config.btp.tiltRecoilMultiplier.desc": "据枪时的后坐力倍率（0.0~2.0）。仅客户端视觉。",
   "config.btp.compatTaczLabsCrosshair": "TaCZ:Labs 准星兼容",
   "config.btp.compatTaczLabsCrosshair.desc": "据枪时自动隐藏 TaCZ:Labs 准星。",
-  "config.btp.resetToAimOnItemSwitch": "切换物品后重置为瞄准模式",
-  "config.btp.resetToAimOnItemSwitch.desc": "切换主手物品时重置为瞄准模式。",
   "config.btp.tacticalCrosshair": "战术据枪准星类型",
   "config.btp.tacticalCrosshair.desc": "据枪时的准星类型（如 DOT_1）。留空禁用。",
   "config.btp.enableThirdPersonTiltAnimation": "启用第三人称据枪动画",
@@ -41,20 +38,6 @@
   "config.btp.enableZoomWithoutAim.desc": "允许不开镜时按 V 键切换倍率。",
   "config.btp.tiltTransitionTimeMs": "据枪过渡时间（毫秒）",
   "config.btp.tiltTransitionTimeMs.desc": "据枪淡入/淡出时长（毫秒）。",
-
-  "config.btp.tiltLeftArmUpPitchMultiplier": "抬头左臂俯仰倍率",
-  "config.btp.tiltLeftArmUpPitchMultiplier.desc": "抬头时左臂 ROTATION 放大系数，数值越大抬头时左臂动作越明显。（默认 1.5）",
-  "config.btp.tiltLeftArmDownPitchMultiplier": "低头左臂俯仰倍率",
-  "config.btp.tiltLeftArmDownPitchMultiplier.desc": "低头时左臂 ROTATION 放大系数，1.0 为不放大。（默认 1.0）",
-  "config.btp.tiltLeftArmUpPositionMultiplier": "抬头左臂位移倍率",
-  "config.btp.tiltLeftArmUpPositionMultiplier.desc": "抬头时左臂 POSITION 旋转量放大系数，略微增大左臂位移。（默认 1.2）",
-  "config.btp.tiltBoostFalloffDeg": "放大回退区间（度）",
-  "config.btp.tiltBoostFalloffDeg.desc": "合成角度超限后，放大系数平滑回退到 1.0 的过渡角度区。（默认 10）",
-  "config.btp.tiltMaxUpDeg": "抬头角度上限（度）",
-  "config.btp.tiltMaxUpDeg.desc": "左臂抬头合成角度上限（度）。xRot < 0 为抬头。（默认 50）",
-  "config.btp.tiltMaxDownDeg": "低头角度上限（度）",
-  "config.btp.tiltMaxDownDeg.desc": "左臂低头合成角度上限（度）。xRot > 0 为低头。（默认 30）",
-
   "config.btp.tiltTriggerMode": "据枪触发模式",
   "config.btp.tiltTriggerMode.desc": "选择据枪触发模式。",
   "config.btp.tiltTriggerMode.DEFAULT": "默认（B 键切换）",
@@ -69,7 +52,6 @@
   "config.btp.showLongPressTiltMessages.desc": "（长按）显示瞄准/据枪开关消息。",
   "config.btp.longPressThreshold": "长按判定时间",
   "config.btp.longPressThreshold.desc": "（长按）右键长按判定阈值（毫秒）。",
-
   "config.btp.hud.enableZoomHint": "启用倍率提示 HUD",
   "config.btp.hud.enableZoomHint.desc": "是否在屏幕上显示倍率切换的提示背景框。",
   "config.btp.hud.xPosition": "水平位置比例",
@@ -84,7 +66,13 @@
   "config.btp.hud.bgAlpha.desc": "背景贴图的透明度（0.0 为全透明，1.0 为完全不透明）。",
   "config.btp.hud.duration": "显示持续时间 (tick)",
   "config.btp.hud.duration.desc": "HUD 在屏幕上停留的时间，单位为 tick（20 tick = 1 秒）。",
-
+  "config.btp.rememberTiltStatePerGun": "记忆每把枪械的据枪状态",
+  "config.btp.rememberTiltStatePerGun.desc": "开启后，每把枪械会记住自己的据枪/瞄准状态。",
+  "config.btp.category.combat": "战斗数值",
+  "config.btp.category.state": "状态管理",
+  "config.btp.category.visual": "视觉与动画",
   "config.btp.missing_cloth_config.title": "需要安装 Cloth Config",
-  "config.btp.missing_cloth_config.message": "在游戏内修改 BTP 设置需要安装 Cloth Config。"
+  "config.btp.missing_cloth_config.message": "在游戏内修改 BTP 设置需要安装 Cloth Config。",
+  "config.btp.toggleGunTiltDisableKind": "切换键禁用整个枪型",
+  "config.btp.toggleGunTiltDisableKind.desc": "开启后，切换键禁用整个枪械类型（GunID）；关闭时，只禁用当前枪械实例（UUID）。"
 }

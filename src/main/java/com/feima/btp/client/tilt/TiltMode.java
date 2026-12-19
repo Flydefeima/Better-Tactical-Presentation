@@ -47,6 +47,15 @@ public interface TiltMode {
     void onClientTick(Minecraft mc, LocalPlayer player);
 
     /**
+     * 当前主手枪械发生变化时调用。
+     *
+     * <p>切枪不会产生新的鼠标按下事件，但物理按键可能仍处于按下状态。
+     * 各模式应据此重新接管当前输入，避免旧枪的按键状态被 reset 后，
+     * 新枪只能收到后续的松开事件。
+     */
+    default void onGunChanged(Minecraft mc, LocalPlayer player, boolean rightButtonDown) {}
+
+    /**
      * 清空所有内部状态，不改变 {@link TiltController} 的据枪状态。
      * 用于模式切换、玩家断开等场景。
      */
